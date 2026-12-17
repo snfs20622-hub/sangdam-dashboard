@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>상담 대시보드</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#fff; --line:#e3e7ee; --text:#1c2430; --sub:#5d6878; --muted:#8a94a3;
+  --blue:#2563eb; --green:#059669; --amber:#d97706; --rose:#e11d48; --accent:#334155;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+  font-size:16px;-webkit-text-size-adjust:100%;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+#app{max-width:1180px;margin:0 auto;padding:0 18px 80px}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(244,246,249,.94);backdrop-filter:blur(8px);
+  display:flex;align-items:center;gap:10px;padding:14px 0 12px;border-bottom:1px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+.topbar h1{font-size:22px;margin:0;font-weight:800;letter-spacing:-.5px}
+.topbar .org{color:var(--sub);font-size:14px}
+.topbar .sp{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;min-height:44px;font-weight:600;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--rose);border-color:#f5c2cc}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.warnbar{background:#fff7e6;border:1px solid #f6d58e;color:#7a4b00;border-radius:12px;padding:10px 14px;margin-bottom:16px;
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+@media (max-width:900px){.grid4{grid-template-columns:repeat(2,1fr)}}
+.pcard{background:var(--card);border-radius:var(--radius);border:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:8px;
+  border-top:5px solid var(--c)}
+.pcard h3{margin:0;font-size:18px}
+.pcard .desc{color:var(--sub);font-size:14px;min-height:21px}
+.pcard .nums{display:flex;gap:14px;font-size:14px;color:var(--sub)}
+.pcard .nums b{font-size:22px;color:var(--text);display:block;line-height:1.1}
+.pcard .btn{background:var(--c);border-color:var(--c);color:#fff;justify-content:center;margin-top:4px}
+.sec-h{display:flex;align-items:center;gap:10px;margin:8px 0 12px;flex-wrap:wrap}
+.sec-h h2{font-size:18px;margin:0}
+.chips-f{display:flex;gap:6px;flex-wrap:wrap}
+.fchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;min-height:38px;font-size:15px}
+.fchip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.search{flex:1;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;background:#fff}
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:active{background:#f0f3f8}
+.row .who{min-width:150px}
+.row .who b{font-size:17px}
+.row .who small{display:block;color:var(--muted);font-size:13px}
+.row .meta{margin-left:auto;text-align:right;color:var(--muted);font-size:13px;white-space:nowrap}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;color:#fff;background:var(--c);white-space:nowrap}
+.status{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;border:1px solid}
+.st-진행중{color:#1d4ed8;border-color:#bfd3fb;background:#eff5ff}
+.st-완료{color:#047857;border-color:#a7e3cb;background:#ecfdf5}
+.st-종결{color:#6b7280;border-color:#d1d5db;background:#f3f4f6}
+.steps{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.step{font-size:13px;border-radius:8px;padding:3px 9px;border:1px solid var(--line);color:var(--muted);background:#fafbfc;white-space:nowrap}
+.step.draft{color:#9a5b00;border-color:#f3d08a;background:#fff8e8}
+.step.done{color:#047857;border-color:#a7e3cb;background:#ecfdf5}
+.arrow{color:var(--muted);font-size:12px}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+/* case page */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.panel h2{font-size:18px;margin:0 0 12px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 18px}
+.kv div small{color:var(--muted);display:block;font-size:13px}
+.stepcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.stepcard{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;background:#fcfdfe}
+.stepcard .n{font-size:13px;color:var(--muted)}
+.stepcard h4{margin:0;font-size:17px}
+.stepcard.future{border-style:dashed;opacity:.75}
+/* form */
+.formwrap{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:6px 18px 18px}
+.form-title{text-align:center;font-size:22px;font-weight:800;letter-spacing:2px;margin:16px 0 4px}
+.secnav{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px;-webkit-overflow-scrolling:touch}
+.secnav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:14px}
+fieldset.sec{border:0;border-top:2px solid var(--accent);margin:18px 0 0;padding:12px 0 0}
+fieldset.sec>legend{font-weight:800;font-size:17px;padding:0 8px 0 0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+@media (max-width:700px){.fields{grid-template-columns:1fr}}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld.w2{grid-column:1/-1}
+.fld>.lb{font-size:14px;font-weight:700;color:var(--sub)}
+.fld>.lb small{font-weight:400;color:var(--muted)}
+.fld input[type=text],.fld input[type=date],.fld input[type=tel],.fld input:not([type]),.fld textarea,.fld select,
+.cellin,.opt-in{border:1px solid #cfd6e0;border-radius:9px;padding:9px 11px;min-height:44px;background:#fff;width:100%}
+.fld textarea{min-height:96px;resize:vertical;line-height:1.55}
+input:focus,textarea:focus,select:focus{outline:2px solid #93b4f5;outline-offset:0;border-color:#93b4f5}
+.unitwrap{display:flex;align-items:center;gap:6px}
+.unitwrap span{color:var(--sub);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfd6e0;border-radius:10px;padding:0 12px 0 10px;min-height:44px;background:#fff;
+  user-select:none;-webkit-user-select:none}
+.chip input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.chip:has(input:checked){background:#eef2f8;border-color:var(--accent);font-weight:700}
+.optwrap{display:inline-flex;align-items:center;gap:6px}
+.opt-in{width:150px!important;min-height:40px!important;padding:6px 9px!important}
+.sub-h{grid-column:1/-1;font-weight:800;color:var(--accent);margin-top:6px;border-left:4px solid var(--accent);padding-left:8px}
+.agehint{font-size:14px;font-weight:700;color:var(--green);min-height:21px}
+.note{grid-column:1/-1;font-size:13px;color:var(--muted);background:#f6f8fb;border-radius:8px;padding:8px 10px}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table.in{border-collapse:collapse;width:100%;min-width:640px}
+table.in th{background:#f1f4f8;font-size:13px;color:var(--sub);padding:6px;border-bottom:1px solid var(--line);text-align:center}
+table.in td{padding:4px;border-bottom:1px solid var(--line)}
+table.in td.no{width:34px;text-align:center;color:var(--muted);font-size:13px}
+table.in .cellin{min-height:40px;padding:6px 8px;border-radius:7px}
+.rowdel{border:0;background:none;color:var(--muted);font-size:18px;width:34px;min-height:40px}
+.formbar{position:sticky;top:0;z-index:20;background:rgba(244,246,249,.95);backdrop-filter:blur(8px);display:flex;gap:8px;align-items:center;
+  padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.formbar .ttl{font-weight:800;font-size:17px}
+.formbar .ttl small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.savest{font-size:13px;color:var(--muted);min-width:80px}
+/* needs grid */
+.ns-sum{display:flex;gap:16px;flex-wrap:wrap;background:#f6f8fb;border-radius:10px;padding:10px 14px;font-size:15px;margin-bottom:10px}
+.ns-sum b{font-size:19px}
+.ns-dom{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.ns-dom>summary{list-style:none;padding:12px 14px;background:#f8fafc;font-weight:800;display:flex;gap:10px;align-items:center;cursor:pointer}
+.ns-dom>summary::-webkit-details-marker{display:none}
+.ns-dom>summary .tot{margin-left:auto;font-weight:600;color:var(--sub);font-size:14px}
+.ns-area{padding:6px 14px 10px}
+.ns-area h5{margin:8px 0 4px;font-size:14px;color:var(--sub)}
+.ns-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px dashed var(--line);flex-wrap:wrap}
+.ns-row .ph{flex:1;min-width:150px}
+.ns-row select{min-height:42px;border:1px solid #cfd6e0;border-radius:8px;padding:4px 8px;width:76px;background:#fff}
+.ns-row select.has{background:#fff4e5;border-color:var(--amber);font-weight:700}
+.tg{display:flex;gap:4px}
+.tg button{min-width:42px;min-height:40px;border:1px solid #cfd6e0;background:#fff;border-radius:8px;font-size:13px;padding:0 6px}
+.tg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* assess */
+.as-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.as-card h5{margin:0 0 2px;font-size:16px}
+.as-card .hint{font-size:13px;color:var(--muted);margin-bottom:8px}
+.as-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:800px){.as-3{grid-template-columns:1fr}}
+.as-3 textarea{min-height:90px!important}
+/* sketch */
+.sketch{border:1px solid #cfd6e0;border-radius:10px;overflow:hidden;background:#fff}
+.sketch canvas{display:block;width:100%;height:auto;touch-action:none;background:#fff}
+.sk-tools{display:flex;gap:6px;padding:6px;border-bottom:1px solid var(--line);background:#f8fafc;flex-wrap:wrap;align-items:center}
+.sk-tools button{min-height:38px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 10px}
+.sk-tools button.on{outline:2px solid var(--accent)}
+.sk-tools .dot{width:18px;height:18px;border-radius:50%;display:inline-block;vertical-align:middle}
+/* lock */
+.lock{max-width:420px;margin:12vh auto 0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px}
+.lock h1{font-size:22px;margin:0 0 6px}
+.lock p{color:var(--sub);font-size:15px;margin:0 0 16px}
+.lock input{width:100%;border:1px solid #cfd6e0;border-radius:10px;padding:12px;min-height:50px;font-size:18px;margin-bottom:10px}
+.lock .btn{width:100%;justify-content:center;min-height:50px}
+.lock .err{color:var(--rose);font-size:14px;min-height:20px}
+.small{font-size:13px;color:var(--muted)}
+/* modal */
+#modal .bg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}
+#modal .box{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:22px}
+#modal h2{margin:0 0 14px;font-size:20px}
+#modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.pick{border:1px solid var(--line);border-radius:10px;max-height:220px;overflow:auto;margin:6px 0 12px}
+.pick div{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.pick div:last-child{border-bottom:0}
+.pick div.on{background:#eef2f8;font-weight:700}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200}
+#toast div{background:#1f2937;color:#fff;padding:10px 18px;border-radius:10px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+/* print */
+#print{display:none}
+.doc{font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#000}
+.doc .dt{text-align:center;font-size:17pt;font-weight:bold;margin:0 0 10px;letter-spacing:2px}
+.doc table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
+.doc td{border:1px solid #000;padding:3px 5px;font-size:9.5pt;vertical-align:middle;white-space:pre-wrap;word-break:break-all;line-height:1.45}
+.doc td.h{background:#e9e9e9;text-align:center;font-weight:bold}
+.doc td.t{background:#d6d6d6;text-align:center;font-weight:bold}
+.doc td.c{text-align:center}
+.doc td.sm{font-size:8pt}
+.doc td img{max-width:100%;display:block;margin:0 auto}
+.doc .gap{height:6px}
+.doc p{margin:6px 0;font-size:10pt}
+.doc p.r{text-align:right}
+.doc p.c{text-align:center}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  #app,#modal,#toast{display:none!important}
+  #print{display:block}
+  .doc tr{page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="print"></div>
+<div id="modal"></div>
+<div id="toast"></div>
+<script>
+'use strict';
+/* =========================================================
+   상담 대시보드 (단일 파일 웹앱)
+   - 데이터는 이 기기 브라우저(IndexedDB)에만 암호화(AES-GCM)되어 저장됩니다.
+   - 외부 서버로 아무것도 전송하지 않습니다 (CSP connect-src 'none').
+   - 데이터 구조: client(대상자) ─< case(사업/사례) ─< record(서식 기록)
+     → 이후 사례관리 차트(서비스계획, 과정기록, 평가, 종결)는 record 종류를 추가하면 됩니다.
+   ========================================================= */
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const pad2 = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; };
+const fmtDate = s => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s || ''); return m ? `${m[1]}. ${pad2(m[2])}. ${pad2(m[3])}.` : (s || ''); };
+const fmtDT = ts => { const d = new Date(ts); return `${d.getFullYear()}.${pad2(d.getMonth()+1)}.${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const ymd = () => today().replace(/-/g, '');
+
+/* ---------------- 사업(상담유형) ---------------- */
+const PROGRAMS = {
+  initial:    { name: '복지관 초기상담',   short: '초기상담', color: '#2563eb', desc: '복지관을 처음 이용하는 분', steps: ['initial'] },
+  cm:         { name: '사례관리 초기상담', short: '사례관리', color: '#059669', desc: '초기면접 → (필요시) 욕구조사 · 사정', steps: ['cm_intake', 'cm_needs', 'cm_assess'] },
+  homehelper: { name: '홈헬퍼 지원사업',   short: '홈헬퍼',   color: '#d97706', desc: '장애인가정 홈헬퍼 신청자 상담', steps: ['homehelper'] },
+  hope:       { name: '희망온돌 지원',     short: '희망온돌', color: '#e11d48', desc: '취약계층 위기가구 신청자 초기상담', steps: ['hope'] },
+};
+const CASE_STATUS = ['진행중', '완료', '종결'];
+
+/* ---------------- 사례관리 욕구조사표 항목 ---------------- */
+const NEEDS = [
+  ['안전', [
+    ['가족내 안전유지', ['폭력','성폭력','유기','방임','학대','실종']],
+    ['가족외부로부터의 보호', ['폭력','성폭력','협박/위협','학대','착취']]]],
+  ['건강', [
+    ['신체적 건강유지', ['신체적장애','일시적 질병/상해','만성/희귀/난치성','비만','영양결핍']],
+    ['정신적 건강유지', ['지적장애','정신질환','약물오남용','습관성 음주/흡연','자해(자살)행위','불안감','폭력적 성향','대인기피']]]],
+  ['일상생활유지', [
+    ['의식주관련 일상생활유지', ['스스로 식사곤란','스스로 용변/위생곤란','스스로 의복착용곤란','스스로 외출곤란','스스로 약물복용곤란','스스로 가사활동곤란','긴급상황대처불가능']],
+    ['여가생활활용', ['여가활동부족','부적절한 여가활동']]]],
+  ['가족관계', [
+    ['관계형성', ['부부갈등','부(모)자갈등','고부갈등','형제(자매)','가족의 무관심']],
+    ['가족돌봄', ['장애인 돌봄곤란','노인 돌봄곤란','아동돌봄(보육)곤란','만성환자 돌봄곤란']]]],
+  ['사회적관계', [
+    ['주위관계형성', ['친인척 갈등','이웃간 갈등','친인척, 이웃간 관계소원']],
+    ['집단 및 사회생활', ['직장생활 어려움','학교생활 어려움','종교생활 문제','기타 사회생활 어려움','가족구성원 상습범죄']]]],
+  ['경제', [
+    ['기초생활해결', ['결식','주거비 부족','의복비 부족','난방비 부족','공과금 체납','통신비 부족','의료비 과다']],
+    ['자산관리', ['자산관리 능력부재','부채','과태료, 벌금','과소비, 낭비']]]],
+  ['교육', [
+    ['기초지식', ['읽기, 쓰기, 말하기','수리계산능력부족']],
+    ['교육개선', ['수업료, 급식비부족','특수교육문제','상급학교진학 어려움','무단결석','학업성적부진']]]],
+  ['직업', [
+    ['취업/창업', ['실업, 실직','열악한 근로환경','저임금','비정규직','구직의 어려움','창업의 어려움']]]],
+  ['생활환경 및 권익보장', [
+    ['주거내부환경', ['화장실/욕실열악','주방시설 열악','위생환경 열악','도배, 장판 열악','전기시설 열악','가스시설 열악','상하수도 시설열악','주택내 이동곤란','사생활 공간부족','주거오염 심각','학습환경 열악']],
+    ['주거외부환경', ['교통접근성 열악','주변위험물','상습침수','철거등 공공수용']],
+    ['권익보장', ['차별대우','권리침해']]]],
+];
+const domMax = d => d[1].reduce((a, ar) => a + ar[1].length, 0) * 10;
+
+/* ---------------- 사례관리 사정지 항목 ---------------- */
+const ASSESS = [
+  ['가족, 자녀', '가족구성 · 친구, 대인관계 · 비공식적지지 · 가족역할(지지, 부적절, 부재)'],
+  ['주거환경', '주거형태 · 안전(폭력, 범죄노출)'],
+  ['소득/경제', '소득, 재산 · 경제적 도움을 받는 곳'],
+  ['신체, 정신건강', '신체적, 정신적 · 중독(만성, 의존, 단순) · 장애, 질병 · 식사/영양'],
+  ['일상생활', '가사(요리, 세탁, 청소, 쇼핑) · 의존, 수행불가 · 도움받는 곳'],
+  ['이동/교통', '대중교통이용 · 운전가능 · 이동수단(부재, 불편)'],
+  ['고용/직업', '실직 · 취업불가 · 불안정고용'],
+  ['교육/학습', '부재, 부족 · 학습, 교육수준'],
+  ['여가/문화활동', '가정내 관심/활동 · 가정외 관심/활동 · 여가만족수준'],
+  ['법률', '현재 법적 문제'],
+];
+const ASSESS_COLS = ['현재사항', '개인적 바램 및 욕구', '자원 및 강점(개인적/사회적)'];
+
+/* ---------------- 서식 정의 ----------------
+  필드 타입: text, birth(YYYY-MM-DD 입력), date, tel, num(unit), ta(여러 줄), radio, checks, table, sketch,
+             sub(소제목), note(안내), sig(서명란), needs(욕구조사표), assess(사정지)
+  선택지 끝에 "()" 를 붙이면 옆에 내용 입력칸이 생깁니다. 예: '타 기관 의뢰()'
+  w:2 → 한 줄 전체 사용
+*/
+const FORMS = {
+  initial: {
+    short: '초기면접지', title: () => '초 기 면 접 지',
+    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone: 'phone', address: 'address' },
+    sections: [
+      { t: '기본정보', f: [
+        { k: 'receiptNo', l: '접수번호' }, { k: 'date', l: '일시', t: 'date', def: 'today' },
+        { k: 'writer', l: '작성자', def: 'counselor' },
+        { k: 'place', l: '장소', t: 'radio', opts: ['가정', '내방', '전화', '지역사회기관()', '기타()'] },
+        { k: 'route', l: '면접경로', t: 'radio', w: 2, opts: ['본인요청', '사례 발굴', '타 기관 의뢰()', '기타()'] },
+        { k: 'name', l: '참여자' }, { k: 'birth', l: '생년월일', t: 'birth' },
+        { k: 'gender', l: '성별', t: 'radio', opts: ['남', '여'] }, { k: 'phone', l: '전화번호', t: 'tel' },
+        { k: 'address', l: '주소', w: 2 },
+        { k: 'disability', l: '장애명' }, { k: 'aids', l: '장애부위 및 보조기구' },
+        { k: 'emergency', l: '비상연락', t: 'tel' }, { k: 'emergencyRel', l: '비상연락 관계' },
+        { k: 'severity', l: '중경증여부', t: 'radio', w: 2, opts: ['장애의 정도가 심한 장애인', '장애의 정도가 심하지 않은 장애인'] },
+        { k: 'protection', l: '보호구분', t: 'radio', w: 2, opts: ['일반수급', '조건부수급', '차상위', '차상위본인부담경감제도', '저소득', '일반'] },
+      ]},
+      { t: '가족사항', f: [
+        { k: 'family', l: '가족사항', t: 'table', cols: ['관계', '성명', '생년월일', '연령', '직업', '동거여부', '비고'], rows: 4 },
+      ]},
+      { t: '주요욕구', f: [
+        { k: 'needs', l: '주요욕구', t: 'checks', w: 2, opts: ['안전(학대,방임,기타)', '신체 및 정신건강', '일상생활유지', '가족관계', '사회적 관계(친인척, 이웃, 동료관계 등)', '경제적 어려움', '교육 및 치료', '취업 및 직무수행', '법률 및 권익', '문화 및 여가', '기타()'] },
+      ]},
+      { t: '상담내용', f: [
+        { k: 'complaint', l: '주호소 / 요구사항', t: 'ta', hint: '지금 온 이유, 최근 가장 어려운 점 - 집, 학교/어린이집에서, 기타' },
+        { k: 'opinionP', l: '참여자 의견', t: 'ta' },
+        { k: 'resources', l: '내/외적 자원', t: 'ta' },
+      ]},
+      { t: '상담자 의견', f: [
+        { k: 'counselorOpinion', l: '상담자 의견', t: 'ta' },
+        { k: 'regType', l: '등록구분', t: 'radio', w: 2, opts: ['위기, 집중', '일반', '정보제공', '서비스연계()'] },
+      ]},
+    ],
+  },
+
+  cm_intake: {
+    short: '사례관리 초기면접지', title: () => '초 기 면 접 지',
+    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone1: 'phone', address: 'address' },
+    sections: [
+      { t: '기본정보', f: [
+        { k: 'receiptNo', l: '접수번호' }, { k: 'date', l: '일시', t: 'date', def: 'today' },
+        { k: 'name', l: '성명' }, { k: 'birth', l: '생년월일', t: 'birth' },
+        { k: 'gender', l: '성별', t: 'radio', opts: ['남', '여'] }, { k: 'religion', l: '종교' },
+        { k: 'resp1', l: '응답자 1' }, { k: 'resp1Rel', l: '응답자 1 관계' },
+        { k: 'resp2', l: '응답자 2' }, { k: 'resp2Rel', l: '응답자 2 관계' },
+        { k: 'address', l: '주소', w: 2 },
+        { k: 'phone1', l: '연락처 1', t: 'tel' }, { k: 'phone1Rel', l: '연락처 1 관계' },
+        { k: 'phone2', l: '연락처 2', t: 'tel' }, { k: 'phone2Rel', l: '연락처 2 관계' },
+        { k: 'marriage', l: '결혼사항', t: 'radio', w: 2, opts: ['기혼(초혼)', '기혼(재혼)', '기혼(동거)', '미혼', '별거', '사별'] },
+        { k: 'military', l: '병역', t: 'radio', opts: ['유', '무'] }, { k: 'education', l: '학력' },
+        { k: 'job', l: '직업' },
+      ]},
+      { t: '장애 · 건강', f: [
+        { k: 'disReg', l: '장애등록', t: 'radio', opts: ['무', '유()'], ph: '장애명/정도' },
+        { k: 'disRegDate', l: '등록일자', t: 'birth' },
+        { k: 'disOnset', l: '발생시기' }, { k: 'disCause', l: '장애원인' },
+        { k: 'disMulti', l: '중복장애', t: 'radio', opts: ['무', '유()'] },
+        { k: 'illness', l: '질환유무', t: 'radio', opts: ['무', '유()'] },
+        { k: 'medication', l: '약물복용', t: 'radio', opts: ['무', '유()'] },
+        { k: 'assistive', l: '보조기구' },
+        { k: 'etcHabit', l: '기타', t: 'checks', w: 2, opts: ['흡연()', '음주()', '기타()'], ph: '양 / 빈도' },
+      ]},
+      { t: '욕구 · 방문경로', f: [
+        { k: 'needs', l: '욕구', t: 'checks', w: 2, opts: ['경제', '주거', '일상생활', '재활치료', '상담', '취업', '교육', '바우처', '취미/여가', '도우미', '보조기구', '기타()'] },
+        { k: 'visitRoute', l: '방문경로', t: 'ta', rows: 2 },
+      ]},
+      { t: '가족사항', f: [
+        { k: 'familyType', l: '가족유형', t: 'radio', w: 2, opts: ['부부중심', '한부모', '조손가정', '3대 이상', '독거', '기타()'] },
+        { k: 'family', l: '가족사항', t: 'table', cols: ['성명', '생년월일', '관계', '직업', '동거', '비고'], rows: 6, numbered: true },
+      ]},
+      { t: '환경정보', f: [
+        { k: 'publicAid', l: '공공부조', t: 'radio', w: 2, opts: ['수급', '차상위', '저소득', '일반', '기타()'] },
+        { k: 'govSupport', l: '정부지원', t: 'num', unit: '원' }, { k: 'totalIncome', l: '총 수입', t: 'num', unit: '원' },
+        { k: 'mainIncome', l: '주수입원' },
+        { k: 'balance', l: '수입·지출', t: 'radio', opts: ['수입>지출', '수입=지출', '수입<지출'] },
+        { t: 'sub', l: '주요지출' },
+        { k: 'exUtil', l: '공과금', t: 'num', unit: '원' }, { k: 'exFood', l: '주부식비', t: 'num', unit: '원' },
+        { k: 'exHouse', l: '주거비', t: 'num', unit: '원' }, { k: 'exMed', l: '의료비', t: 'num', unit: '원' },
+        { k: 'exEdu', l: '교육비', t: 'num', unit: '원' }, { k: 'exDebt', l: '부채', t: 'num', unit: '만원' },
+        { k: 'exEtc', l: '기타 지출' },
+        { k: 'housing', l: '주거형태', t: 'radio', w: 2, opts: ['자가', '전세', '월세()', '영구임대', '임대주택', '기타()'], ph: '보증금 / 월세(만원)' },
+        { k: 'houseEnv', l: '주거내부 환경열악', t: 'checks', w: 2, opts: ['화장실/욕실환경()', '주방/식기도구()', '위생/환경()', '도배/장판()', '전기/가스/상하수도()', '가구/학습기자재()', '기타()'] },
+        { k: 'houseEnvMemo', l: '주거환경 메모', t: 'ta', rows: 2 },
+        { k: 'transport', l: '교통수단', t: 'checks', w: 2, opts: ['도보', '버스', '전철', '승용차', '기타()'] },
+      ]},
+      { t: '서비스 이용정보', f: [
+        { k: 'svcOther', l: '타기관 서비스', t: 'table', cols: ['기관명', '기간', '서비스 내용'], rows: 3 },
+        { k: 'svcIn', l: '관내 서비스', t: 'table', cols: ['부서명', '기간', '서비스 내용'], rows: 3 },
+      ]},
+      { t: '소견', f: [
+        { k: 'opinion1', l: '소견', t: 'ta' }, { k: 'remark', l: '비고', t: 'ta', rows: 2 },
+        { k: 'counselor', l: '상담자', t: 'sig', def: 'counselor' },
+      ]},
+      { t: '생태도', f: [
+        { k: 'ecomap', l: '생태도', t: 'sketch' },
+      ]},
+      { t: '상세 면접내용', f: [
+        { k: 'referral', l: '의뢰경위', t: 'ta' },
+        { k: 'personalHx', l: '개인력', t: 'ta', rows: 5 },
+        { k: 'familyHx', l: '가족력', t: 'ta', rows: 5 },
+        { k: 'dailyEnv', l: '자녀양육 및 일상생활환경', t: 'ta' },
+        { k: 'economy', l: '경제사항', t: 'ta' },
+        { k: 'curResources', l: '현재 가진 (가족)자원', t: 'ta' },
+        { k: 'mainNeeds', l: '이용자 주요욕구', t: 'ta' },
+      ]},
+      { t: '면접자 평가', f: [
+        { k: 'evalNeeds', l: '사례관리 욕구조사표', t: 'ta', hint: '욕구조사표를 작성했다면 아래 버튼으로 요약을 불러올 수 있습니다', pullNeeds: true },
+        { k: 'evalStrength', l: '주요욕구 및 강점', t: 'ta' },
+        { k: 'evalOpinion', l: '소견', t: 'ta' },
+        { k: 'interviewer1', l: '면접자 (1)', t: 'sig', def: 'counselor' },
+        { k: 'interviewer2', l: '면접자 (2)', t: 'sig' },
+      ]},
+    ],
+  },
+
+  cm_needs: {
+    short: '사례관리 욕구조사표', title: () => '사례관리 욕구 조사표',
+    prefill: { user: 'name' },
+    sections: [
+      { t: '기본정보', f: [
+        { k: 'date', l: '작성일자', t: 'date', def: 'today' }, { k: 'receiptNo', l: '접수번호' },
+        { k: 'user', l: '이용자' },
+        { t: 'sub', l: '가족부호 (대상 표시에 사용)' },
+        { k: 'fam1', l: '(1)' }, { k: 'fam2', l: '(2)' }, { k: 'fam3', l: '(3)' }, { k: 'fam4', l: '(4)' }, { k: 'fam5', l: '(5)' },
+      ]},
+      { t: '욕구 조사', f: [
+        { t: 'note', l: '점수기준 (0 - 없음, 5 - 보통수준, 10 - 매우심함). 해당 현상에 점수를 매기고, 대상 가족부호를 선택하세요.' },
+        { k: 'ns', t: 'needs' },
+      ]},
+      { t: '스크리닝 요약 및 자유의견', f: [
+        { k: 'screening', l: '스크리닝 요약 및 자유의견', t: 'ta', rows: 5 },
+      ]},
+    ],
+  },
+
+  cm_assess: {
+    short: '사례관리 사정지', title: () => '사례관리 사정지 (Assessment Sheet)',
+    subtitle: '대상자 상황, 욕구, 강점 사정표',
+    prefill: {},
+    sections: [
+      { t: '기본정보', f: [{ k: 'receiptNo', l: '접수번호' }] },
+      { t: '영역별 사정', f: [{ k: 'as', t: 'assess' }] },
+      { t: '종합', f: [
+        { k: 'network', l: '사회적 관계망 (타기관 서비스 지원, 종교단체 활동 등)', t: 'ta' },
+        { k: 'cmOpinion', l: '사례관리자 소견', t: 'ta' },
+        { k: 'etc', l: '기타사항', t: 'ta', rows: 2 },
+        { k: 'meeting', l: '사정회의 결과', t: 'radio', w: 2, opts: ['집중관리', '일반관리', '단순관리'] },
+        { k: 'date', l: '작성일자', t: 'date', def: 'today' },
+        { k: 'manager', l: '사례관리자', t: 'sig', def: 'counselor' },
+      ]},
+    ],
+  },
+
+  homehelper: {
+    short: '홈헬퍼 서비스 이용 신청서',
+    title: d => `${d.year || ''}년 장애인가정 홈헬퍼 지원사업 신청서`,
+    prefill: { name: 'name', birth: 'birth', address: 'address', phone: 'phone' },
+    sections: [
+      { t: '사업연도', f: [{ k: 'year', l: '사업연도', def: 'year' }] },
+      { t: '일반사항', f: [
+        { k: 'name', l: '성명' }, { k: 'birth', l: '생년월일', t: 'birth' },
+        { k: 'address', l: '주소', w: 2 },
+        { k: 'disType', l: '장애유형' }, { k: 'phone', l: '연락처', t: 'tel' },
+        { k: 'dueDate', l: '출산(예정)일', t: 'date' }, { k: 'hospital', l: '출산(예정)병원' },
+        { k: 'birthType', l: '출산형태 (해당자)', t: 'radio', opts: ['자연분만', '제왕절개'] },
+        { k: 'babySex', l: '신생아 성별 (해당자)', t: 'radio', opts: ['남', '여'] },
+        { k: 'babyWeight', l: '신생아 몸무게', t: 'num', unit: 'kg' },
+      ]},
+      { t: '가족사항', f: [
+        { k: 'family', l: '가족사항', t: 'table', cols: ['관계', '성명', '직업', '연령', '비고(장애유형, 건강상태 등)'], rows: 4 },
+      ]},
+      { t: '신청내용', f: [
+        { k: 'apply', l: '신청내용', t: 'checks', w: 2, opts: ['임신출산기지원(임신출산교실)', '임신출산기지원(출산용품대여 및 물품지원)', '육아기지원(홈헬퍼파견)'] },
+        { k: 'reason', l: '신청사유 및 요청사항', t: 'ta', rows: 5 },
+      ]},
+      { t: '첨부서류', f: [
+        { k: 'docs', l: '첨부서류 확인', t: 'checks', w: 2, opts: ['복지카드 사본 또는 장애인증명서 1부', '경제상황 증명서류 - 수급자증명서(해당자)', '경제상황 증명서류 - 건강보험료 납부확인서(최근 1년 이상, 해당자)', '주민등록등본 1부'] },
+      ]},
+      { t: '신청', f: [
+        { k: 'applyDate', l: '신청일', t: 'date', def: 'today' }, { k: 'applicant', l: '신청자', t: 'sig' },
+      ]},
+      { t: '상담 메모 (서식 외 · 내부용)', internal: true, f: [
+        { k: 'memo', l: '상담 메모', t: 'ta', hint: '신청서에는 없는 상담 내용입니다. 출력물에는 별도 페이지로 붙습니다.' },
+      ]},
+    ],
+  },
+
+  hope: {
+    short: '희망온돌 지원신청서',
+    title: d => `${d.year || ''} 희망온돌 취약계층 위기가구 지원 신청서`,
+    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone: 'phone', address: 'address' },
+    sections: [
+      { t: '사업연도 · 발굴경로', f: [
+        { k: 'year', l: '사업연도', def: 'year' },
+        { k: 'route', l: '발굴경로', t: 'radio', w: 2, opts: ['기존 이용자', '복지관 발굴', '타기관 의뢰', '직접방문', '지역주민 의뢰', '기타()'] },
+      ]},
+      { t: '대상자', f: [
+        { k: 'name', l: '성명' }, { k: 'gender', l: '성별', t: 'radio', opts: ['남', '여'] },
+        { k: 'birth', l: '생년월일', t: 'birth' }, { k: 'age', l: '연령', t: 'num', unit: '세(만)' },
+        { k: 'phone', l: '연락처', t: 'tel' }, { k: 'address', l: '주소', w: 2 },
+      ]},
+      { t: '가족사항 (본인포함 기재)', f: [
+        { k: 'family', l: '가족사항', t: 'table', cols: ['성명', '연령', '관계', '직업', '동거여부(o,x)'], rows: 4 },
+        { k: 'hhType', l: '가구유형', t: 'radio', w: 2, opts: ['1인가구', '한부모가구', '조손가정', '부부가구', '부부+자녀가구', '기타()'] },
+        { k: 'security', l: '보장구분', t: 'radio', w: 2, opts: ['일반수급자', '조건부수급자', '차상위', '중위소득 120%이하', '기타()'] },
+      ]},
+      { t: '경제상황', f: [
+        { k: 'income', l: '소득', t: 'radio', w: 2, opts: ['소득없음', '소득있음()'], ph: '월평균(원)' },
+        { t: 'sub', l: '소득현황 (신청서 제출 시점, 원)' },
+        { k: 'inWork', l: '근로수입', t: 'num', unit: '원' }, { k: 'inLiving', l: '생계급여', t: 'num', unit: '원' },
+        { k: 'inHousing', l: '주거급여', t: 'num', unit: '원' }, { k: 'inMedical', l: '의료급여', t: 'num', unit: '원' },
+        { k: 'inDisab', l: '장애수당', t: 'num', unit: '원' }, { k: 'inPension', l: '노령연금', t: 'num', unit: '원' },
+        { k: 'inChild', l: '자녀지원', t: 'num', unit: '원' }, { k: 'inGovEtc', l: '정부지원 기타', t: 'num', unit: '원' },
+        { k: 'inEtc', l: '기타(후원금 등)', t: 'num', unit: '원' },
+        { t: 'sub', l: '부채현황' },
+        { k: 'debtAmt', l: '부채 금액', t: 'num', unit: '원' }, { k: 'debtWhy', l: '부채 사유' },
+        { t: 'sub', l: '지출현황 (월평균, 원)' },
+        { k: 'exHouse', l: '주거비', t: 'num', unit: '원' }, { k: 'exFood', l: '식비', t: 'num', unit: '원' },
+        { k: 'exEdu', l: '교육비', t: 'num', unit: '원' }, { k: 'exMed', l: '의료비', t: 'num', unit: '원' },
+        { k: 'exUtil', l: '공과금(교통비)', t: 'num', unit: '원' }, { k: 'exEtc', l: '기타(이자 등)', t: 'num', unit: '원' },
+        { k: 'exSave', l: '저축, 보험 등', t: 'num', unit: '원' },
+      ]},
+      { t: '주거상황', f: [
+        { k: 'housing', l: '주거상황', t: 'radio', w: 2, opts: ['자가()', '전세()', '월세()', '무상임대()', '임대아파트/주택()', '기타()'],
+          ph: '금액 / 보증금 · 월세 / 관계' },
+      ]},
+      { t: '연계여부 (최근 2년 이내 지원이력)', f: [
+        { k: 'emerg', l: '긴급복지 지원여부', t: 'radio', w: 2, opts: ['지원()', '미지원'], ph: '지원일 · 지원내용 · 지원금액' },
+        { k: 'dupCheck', l: '희망온돌 중복지원 확인여부', t: 'radio', w: 2, opts: ['확인', '미확인'] },
+        { t: 'note', l: '희망온돌 위기가구지원사업 중복지원 확인: 협회 전산망 시스템 반드시 확인 후 체크(거점기관에서 확인)' },
+        { k: 'hopeHx', l: '희망온돌 지원여부', t: 'radio', w: 2, opts: ['지원()', '미지원'], ph: '거점기관 · 지원일 · 지원내용 · 총지원금액' },
+      ]},
+      { t: '신청분야', f: [
+        { k: 'fLiving', l: '생계비', t: 'checks', w: 2, opts: ['기초생계 유지 관련', '기타()'] },
+        { k: 'fHousing', l: '주거비', t: 'checks', w: 2, opts: ['월세', '관리비', '냉난방비', '임시주거비', '기타()'] },
+        { k: 'fMedical', l: '의료비', t: 'checks', w: 2, opts: ['치료비', '기타()'] },
+        { k: 'fEtc', l: '기타긴급비', t: 'checks', w: 2, opts: ['집수리비용', '기타()'] },
+        { k: 'amount', l: '신청금액', t: 'num', unit: '원' },
+      ]},
+      { t: '복지욕구 및 의견', f: [
+        { k: 'crisis', l: '복지욕구 및 위기상황', t: 'ta', rows: 5 },
+        { k: 'staffOpinion', l: '담당자 의견', t: 'ta', rows: 4 },
+      ]},
+      { t: '신청', f: [
+        { k: 'applyDate', l: '신청일', t: 'date', def: 'today' }, { k: 'applyOrg', l: '신청기관', def: 'org' },
+        { k: 'staff', l: '담당자명', def: 'counselor' },
+      ]},
+    ],
+    footer: (d, S) => [
+      { type: 'p', cls: 'c', text: `위와 같이 「${d.year || ''} 희망온돌 취약계층 위기가구 지원」을 신청합니다.` },
+      { type: 'p', cls: 'c', text: fmtDate(d.applyDate) },
+      { type: 'p', cls: 'r', text: `신청기관 : ${d.applyOrg || ''}` },
+      { type: 'p', cls: 'r', text: `담당자명 : ${d.staff || ''}     (인)` },
+      { type: 'p', cls: 'c', text: `${S.settings.orgName || ''}장 귀하` },
+    ],
+  },
+};
+FORMS.homehelper.footer = d => [
+  { type: 'p', cls: 'c', text: fmtDate(d.applyDate) },
+  { type: 'p', cls: 'r', text: `신청자 : ${d.applicant || ''}     (인)` },
+];
+// 모든 서식 끝에 손글씨 메모칸 추가 (펜으로 쓴 그대로 그림 저장 · 비어 있으면 출력 생략)
+for (const def of Object.values(FORMS)) {
+  const memo = { t: '손글씨 메모', f: [{ k: 'handMemo', l: '손글씨 메모', t: 'sketch', optional: true, tall: true }] };
+  const idx = def.sections.findIndex(s => s.internal);
+  if (idx >= 0) def.sections.splice(idx, 0, memo); else def.sections.push(memo);
+}
+const allFields = form => form.sections.flatMap(s => s.f);
+const optLabel = o => o.endsWith('()') ? o.slice(0, -2) : o;
+const optHasIn = o => o.endsWith('()');
+
+/* ---------------- 상태 ---------------- */
+const S = {
+  key: null, salt: null, iter: 0,
+  clients: new Map(), cases: new Map(), records: new Map(),
+  settings: { id: 'settings', kind: 'settings', orgName: '', counselor: '', autoLockMin: 10, lastBackup: 0 },
+  view: { name: 'dash' }, filter: { program: 'all', status: '진행중', q: '' },
+};
+
+/* ---------------- IndexedDB ---------------- */
+const DB_NAME = 'sangdam-dashboard';
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('meta', { keyPath: 'k' }); d.createObjectStore('items', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function tx(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode); const st = t.objectStore(store); let out;
+    Promise.resolve(fn(st)).then(v => { out = v; });
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const metaGet = k => tx('meta', 'readonly', st => reqP(st.get(k)));
+const metaPut = v => tx('meta', 'readwrite', st => { st.put(v); });
+const itemsAll = () => tx('items', 'readonly', st => reqP(st.getAll()));
+
+/* ---------------- 암호화 ---------------- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pw, saltB64, iter) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(saltB64), iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encObj(key, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj)));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function decObj(key, e) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.iv) }, key, unb64(e.ct));
+  return JSON.parse(dec.decode(pt));
+}
+async function putItem(obj) {
+  if (!S.key) throw new Error('locked');
+  const e = await encObj(S.key, obj);
+  await tx('items', 'readwrite', st => { st.put({ id: obj.id, ...e }); });
+}
+const delItem = id => tx('items', 'readwrite', st => { st.delete(id); });
+
+async function loadAll() {
+  S.clients.clear(); S.cases.clear(); S.records.clear();
+  const rows = await itemsAll();
+  for (const r of rows) {
+    let o; try { o = await decObj(S.key, r); } catch { continue; }
+    if (o.kind === 'client') S.clients.set(o.id, o);
+    else if (o.kind === 'case') S.cases.set(o.id, o);
+    else if (o.kind === 'record') S.records.set(o.id, o);
+    else if (o.kind === 'settings') Object.assign(S.settings, o);
+  }
+}
+
+/* ---------------- 잠금 ---------------- */
+let idleTimer = null;
+function resetIdle() {
+  clearTimeout(idleTimer);
+  if (!S.key) return;
+  const min = Number(S.settings.autoLockMin) || 10;
+  idleTimer = setTimeout(() => lock('자동 잠금되었습니다'), min * 60000);
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, resetIdle, { passive: true }));
+async function lock(msg) {
+  await flushSave();
+  S.key = null; S.clients.clear(); S.cases.clear(); S.records.clear();
+  S.view = { name: 'dash' };
+  $('#modal').innerHTML = ''; $('#print').innerHTML = '';
+  renderLock(msg);
+}
+
+async function boot() {
+  if (!window.crypto || !crypto.subtle || !window.indexedDB) {
+    $('#app').innerHTML = `<div class="lock"><h1>이 환경에서는 열 수 없습니다</h1><p>보안 저장 기능(암호화)을 쓰려면 https 주소나 기기에 저장한 파일로 열어야 합니다. 최신 Chrome, Safari, Samsung Internet을 사용해 주세요.</p></div>`;
+    return;
+  }
+  renderLock();
+}
+async function renderLock(msg) {
+  const auth = await metaGet('auth');
+  const first = !auth;
+  $('#app').innerHTML = `<div class="lock">
+    <h1>${first ? '처음 사용 설정' : '상담 대시보드'}</h1>
+    <p>${first ? '상담 기록은 이 기기 안에만 암호화되어 저장됩니다. 잠금 비밀번호를 정해 주세요.<br><b>비밀번호를 잊으면 기록을 복구할 수 없습니다.</b>' : '비밀번호를 입력하세요.'}</p>
+    <input id="pw" type="password" autocomplete="${first ? 'new-password' : 'current-password'}" placeholder="비밀번호">
+    ${first ? '<input id="pw2" type="password" autocomplete="new-password" placeholder="비밀번호 확인">' : ''}
+    <div class="err" id="err">${esc(msg || '')}</div>
+    <button class="btn pri" id="go">${first ? '설정하고 시작' : '열기'}</button>
+    ${first ? '<p class="small" style="margin-top:14px">기존 백업 파일이 있다면 시작한 뒤 [백업] 메뉴에서 불러올 수 있습니다.</p>' : ''}
+  </div>`;
+  const go = async () => {
+    const pw = $('#pw').value; const err = $('#err');
+    if (first) {
+      if (pw.length < 6) { err.textContent = '6자 이상으로 정해 주세요.'; return; }
+      if (pw !== $('#pw2').value) { err.textContent = '두 비밀번호가 다릅니다.'; return; }
+      const salt = b64(crypto.getRandomValues(new Uint8Array(16))); const iter = 310000;
+      err.textContent = '설정 중...';
+      const key = await deriveKey(pw, salt, iter);
+      const verifier = await encObj(key, { ok: 'sangdam' });
+      await metaPut({ k: 'auth', salt, iter, verifier });
+      S.key = key; S.salt = salt; S.iter = iter;
+      try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+      await putItem(S.settings);
+      afterUnlock(true);
+    } else {
+      err.textContent = '확인 중...';
+      try {
+        const key = await deriveKey(pw, auth.salt, auth.iter);
+        await decObj(key, auth.verifier);
+        S.key = key; S.salt = auth.salt; S.iter = auth.iter;
+        await loadAll();
+        afterUnlock(false);
+      } catch { err.textContent = '비밀번호가 맞지 않습니다.'; $('#pw').select(); }
+    }
+  };
+  $('#go').onclick = go;
+  $$('#app input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  setTimeout(() => $('#pw') && $('#pw').focus(), 50);
+}
+function afterUnlock(first) {
+  resetIdle();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+  render();
+  if (first) openSettings(true);
+}
+
+/* ---------------- 공통 UI ---------------- */
+function toast(msg) {
+  const t = $('#toast'); t.innerHTML = `<div>${esc(msg)}</div>`;
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.innerHTML = '', 2200);
+}
+function modal(html, onMount) {
+  $('#modal').innerHTML = `<div class="bg"><div class="box">${html}</div></div>`;
+  const bg = $('#modal .bg');
+  bg.addEventListener('click', e => { if (e.target === bg) closeModal(); });
+  onMount && onMount($('#modal .box'));
+}
+const closeModal = () => { $('#modal').innerHTML = ''; };
+function render() {
+  const v = S.view;
+  if (!S.key) return renderLock();
+  if (v.name === 'dash') renderDash();
+  else if (v.name === 'case') renderCase(v.caseId);
+  else if (v.name === 'form') renderForm(v.recordId);
+  window.scrollTo(0, v.scroll || 0);
+}
+function go(view) { S.view = view; render(); }
+
+const progBadge = p => `<span class="badge" style="--c:${PROGRAMS[p].color}">${esc(PROGRAMS[p].short)}</span>`;
+const statusTag = s => `<span class="status st-${s}">${s}</span>`;
+function caseRecords(c) { return [...S.records.values()].filter(r => r.caseId === c.id); }
+function stepRecord(c, form) { return caseRecords(c).find(r => r.form === form); }
+function stepsHtml(c) {
+  const steps = PROGRAMS[c.program].steps;
+  return `<div class="steps">${steps.map((f, i) => {
+    const r = stepRecord(c, f); const cls = r ? (r.status === '완료' ? 'done' : 'draft') : '';
+    const mark = r ? (r.status === '완료' ? '✓ ' : '✎ ') : '';
+    const name = { cm_intake: '초기면접', cm_needs: '욕구조사', cm_assess: '사정' }[f] || FORMS[f].short.replace(/^.*?(신청서|면접지)$/, '$1');
+    return (i ? '<span class="arrow">›</span>' : '') + `<span class="step ${cls}">${mark}${esc(name)}</span>`;
+  }).join('')}</div>`;
+}
+function ages(birth) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normBirth(birth || '')); if (!m) return null;
+  const t = new Date(); const y = +m[1], mo = +m[2], dd = +m[3];
+  if (mo < 1 || mo > 12 || dd < 1 || dd > 31) return null;
+  let man = t.getFullYear() - y;
+  if (t.getMonth() + 1 < mo || (t.getMonth() + 1 === mo && t.getDate() < dd)) man--;
+  const kor = t.getFullYear() - y + 1;
+  return man >= 0 && man < 130 ? { man, kor } : null;
+}
+function ageOf(birth) { const a = ages(birth); return a ? `만 ${a.man}세 · 나이 ${a.kor}세` : ''; }
+
+/* ---------------- 대시보드 ---------------- */
+function renderDash() {
+  const cases = [...S.cases.values()];
+  const month = today().slice(0, 7);
+  const lastB = S.settings.lastBackup;
+  const days = lastB ? Math.floor((Date.now() - lastB) / 86400000) : null;
+  const needBackup = S.records.size > 0 && (days === null || days >= 7);
+  const cards = Object.entries(PROGRAMS).map(([k, p]) => {
+    const cs = cases.filter(c => c.program === k);
+    const ing = cs.filter(c => c.status === '진행중').length;
+    const mon = cs.filter(c => (c.createdAt && new Date(c.createdAt).toISOString().slice(0, 7) === month)).length;
+    return `<div class="pcard" style="--c:${p.color}">
+      <h3>${esc(p.name)}</h3><div class="desc">${esc(p.desc)}</div>
+      <div class="nums"><div><b>${ing}</b>진행중</div><div><b>${mon}</b>이번 달</div><div><b>${cs.length}</b>전체</div></div>
+      <button class="btn" data-new="${k}">＋ 새 상담</button></div>`;
+  }).join('');
+  const f = S.filter;
+  const q = f.q.trim();
+  let list = cases.filter(c => (f.program === 'all' || c.program === f.program) && (f.status === 'all' || c.status === f.status));
+  if (q) list = list.filter(c => { const cl = S.clients.get(c.clientId) || {}; return (cl.name || '').includes(q) || (cl.phone || '').includes(q) || (c.receiptNo || '').includes(q); });
+  list.sort((a, b) => b.updatedAt - a.updatedAt);
+  const rows = list.map(c => {
+    const cl = S.clients.get(c.clientId) || {};
+    return `<div class="row" data-case="${c.id}">
+      <div class="who"><b>${esc(cl.name || '(이름 없음)')}</b><small>${esc(cl.birth || '')} ${esc(ageOf(cl.birth))}${c.receiptNo ? ' · ' + esc(c.receiptNo) : ''}</small></div>
+      ${progBadge(c.program)} ${stepsHtml(c)}
+      <div class="meta">${statusTag(c.status)}<br>${fmtDT(c.updatedAt)}</div></div>`;
+  }).join('');
+  const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''}" data-f="${key}" data-v="${val}">${label}</button>`;
+  $('#app').innerHTML = `
+    <div class="topbar"><h1>상담 대시보드</h1><span class="org">${esc(S.settings.orgName || '')}${S.settings.counselor ? ' · ' + esc(S.settings.counselor) : ''}</span>
+      <span class="sp"></span>
+      <button class="btn" id="bBackup">백업</button><button class="btn" id="bSet">설정</button><button class="btn pri" id="bLock">잠금</button></div>
+    ${needBackup ? `<div class="warnbar">⚠ ${days === null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${days}일 전입니다.`} 기록은 이 기기에만 있으니 정기적으로 백업 파일을 저장해 두세요. <button class="btn sm" id="bBackup2">지금 백업</button></div>` : ''}
+    <div class="grid4">${cards}</div>
+    <div class="sec-h"><h2>상담 목록</h2>
+      <div class="chips-f">${chip('program', 'all', '전체')}${Object.entries(PROGRAMS).map(([k, p]) => chip('program', k, p.short)).join('')}</div>
+      <div class="chips-f">${chip('status', '진행중', '진행중')}${chip('status', '완료', '완료')}${chip('status', '종결', '종결')}${chip('status', 'all', '모두')}</div>
+    </div>
+    <div class="sec-h"><input class="search" id="q" placeholder="이름, 연락처, 접수번호 검색" value="${esc(f.q)}"></div>
+    <div class="list">${rows || `<div class="empty">${cases.length ? '조건에 맞는 상담이 없습니다.' : '위의 [＋ 새 상담]으로 첫 상담을 시작하세요.'}</div>`}</div>`;
+  $$('[data-new]').forEach(b => b.onclick = () => newConsult(b.dataset.new));
+  $$('[data-f]').forEach(b => b.onclick = () => { S.filter[b.dataset.f] = b.dataset.v; renderDash(); });
+  $$('[data-case]').forEach(r => r.onclick = () => go({ name: 'case', caseId: r.dataset.case }));
+  const qi = $('#q'); qi.oninput = () => { S.filter.q = qi.value; const pos = qi.selectionStart; renderDash(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+  $('#bLock').onclick = () => lock();
+  $('#bSet').onclick = () => openSettings();
+  $('#bBackup').onclick = openBackup;
+  $('#bBackup2') && ($('#bBackup2').onclick = doBackup);
+}
+
+/* ---------------- 새 상담 ---------------- */
+function newConsult(program, presetClientId) {
+  const p = PROGRAMS[program];
+  let chosen = presetClientId || null;
+  const clients = [...S.clients.values()].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+  modal(`<h2>${esc(p.name)} · 새 상담</h2>
+    ${presetClientId ? '' : `<div class="fld"><span class="lb">기존 대상자에서 찾기 <small>(처음 오신 분이면 비워 두세요)</small></span>
+      <input id="nsq" placeholder="이름 검색" ${clients.length ? '' : 'disabled'}></div><div class="pick" id="nsl" style="display:none"></div>`}
+    <div class="fields" id="nsNew">
+      <label class="fld"><span class="lb">성명 *</span><input id="nName"></label>
+      <label class="fld"><span class="lb">생년월일</span><input id="nBirth" inputmode="numeric" placeholder="예) 19650312"><small class="agehint" id="nAge"></small></label>
+      <div class="fld"><span class="lb">성별</span><div class="chips"><label class="chip"><input type="radio" name="nG" value="남">남</label><label class="chip"><input type="radio" name="nG" value="여">여</label></div></div>
+      <label class="fld"><span class="lb">연락처</span><input id="nPhone" type="tel"></label>
+    </div>
+    <label class="fld" style="margin-top:12px"><span class="lb">접수번호 <small>(선택)</small></span><input id="nRcpt"></label>
+    <div class="acts"><button class="btn" id="nCancel">취소</button><button class="btn pri" id="nOk">서식 열기</button></div>`, box => {
+    const setChosen = id => {
+      chosen = id; const cl = id && S.clients.get(id);
+      $('#nName', box).value = cl ? cl.name || '' : ''; $('#nBirth', box).value = cl ? cl.birth || '' : ''; $('#nAge', box).textContent = cl ? ageOf(cl.birth) : ''; $('#nPhone', box).value = cl ? cl.phone || '' : '';
+      $$('input[name=nG]', box).forEach(r => r.checked = !!cl && r.value === cl.gender);
+      $$('#nsNew input', box).forEach(i => i.disabled = !!cl);
+    };
+    if (presetClientId) setChosen(presetClientId);
+    const q = $('#nsq', box), l = $('#nsl', box);
+    if (q) q.oninput = () => {
+      const s = q.value.trim(); if (!s) { l.style.display = 'none'; setChosen(null); return; }
+      const m = clients.filter(c => (c.name || '').includes(s)).slice(0, 30);
+      l.style.display = 'block';
+      l.innerHTML = m.length ? m.map(c => `<div data-id="${c.id}">${esc(c.name)} <span class="small">${esc(c.birth || '')} ${esc(c.phone || '')}</span></div>`).join('') : '<div class="small">일치하는 대상자가 없습니다 (새로 등록됩니다)</div>';
+      $$('[data-id]', l).forEach(d => d.onclick = () => { $$('[data-id]', l).forEach(x => x.classList.remove('on')); d.classList.add('on'); setChosen(d.dataset.id); });
+    };
+    $('#nBirth', box).onblur = e => e.target.value = normBirth(e.target.value);
+    $('#nBirth', box).oninput = e => { $('#nAge', box).textContent = ageOf(e.target.value); };
+    $('#nCancel', box).onclick = closeModal;
+    $('#nOk', box).onclick = async () => {
+      let cl;
+      if (chosen) cl = S.clients.get(chosen);
+      else {
+        const name = $('#nName', box).value.trim();
+        if (!name) { $('#nName', box).focus(); toast('성명을 입력하세요'); return; }
+        const g = $('input[name=nG]:checked', box);
+        cl = { id: uid(), kind: 'client', name, birth: normBirth($('#nBirth', box).value), gender: g ? g.value : '', phone: $('#nPhone', box).value.trim(), address: '', createdAt: Date.now(), updatedAt: Date.now() };
+        S.clients.set(cl.id, cl); await putItem(cl);
+      }
+      const now = Date.now();
+      const c = { id: uid(), kind: 'case', clientId: cl.id, program, status: '진행중', receiptNo: $('#nRcpt', box).value.trim(), createdAt: now, updatedAt: now };
+      S.cases.set(c.id, c); await putItem(c);
+      const r = await createRecord(c, p.steps[0]);
+      closeModal();
+      go({ name: 'form', recordId: r.id });
+    };
+  });
+}
+function normBirth(v) {
+  v = (v || '').trim(); const d = v.replace(/\D/g, '');
+  if (d.length === 8) return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+  if (d.length === 6) { const yy = +d.slice(0, 2); const cy = new Date().getFullYear() % 100; return `${yy > cy ? '19' : '20'}${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4)}`; }
+  return v;
+}
+async function createRecord(c, form) {
+  const def = FORMS[form]; const cl = S.clients.get(c.clientId) || {};
+  const data = {};
+  for (const f of allFields(def)) {
+    if (!f.k) continue;
+    if (f.def === 'today') data[f.k] = today();
+    else if (f.def === 'counselor') data[f.k] = S.settings.counselor || '';
+    else if (f.def === 'org') data[f.k] = S.settings.orgName || '';
+    else if (f.def === 'year') data[f.k] = String(new Date().getFullYear());
+  }
+  for (const [fk, ck] of Object.entries(def.prefill || {})) if (cl[ck]) data[fk] = cl[ck];
+  if (allFields(def).some(f => f.k === 'receiptNo')) data.receiptNo = c.receiptNo || '';
+  if (allFields(def).some(f => f.k === 'age') && ages(data.birth)) data.age = data._autoAge = String(ages(data.birth).man);
+  const now = Date.now();
+  const r = { id: uid(), kind: 'record', caseId: c.id, clientId: c.clientId, form, status: '작성중', createdAt: now, updatedAt: now, data };
+  S.records.set(r.id, r); await putItem(r);
+  c.updatedAt = now; await putItem(c);
+  return r;
+}
+
+/* ---------------- 사례(대상자) 화면 ---------------- */
+function renderCase(caseId) {
+  const c = S.cases.get(caseId); if (!c) return go({ name: 'dash' });
+  const cl = S.clients.get(c.clientId) || {};
+  const p = PROGRAMS[c.program];
+  const others = [...S.cases.values()].filter(x => x.clientId === c.clientId && x.id !== c.id);
+  const stepNames = { cm_needs: '필요시', cm_assess: '필요시' };
+  const stepCards = p.steps.map((f, i) => {
+    const r = stepRecord(c, f);
+    return `<div class="stepcard"><div class="n">${p.steps.length > 1 ? `${i + 1}단계${stepNames[f] ? ' · ' + stepNames[f] : ''}` : '서식'}</div>
+      <h4>${esc(FORMS[f].short)}</h4>
+      <div>${r ? `${r.status === '완료' ? statusTag('완료') : '<span class="status st-진행중">작성중</span>'} <span class="small">${fmtDT(r.updatedAt)}</span>` : '<span class="small">아직 작성하지 않음</span>'}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${r ? `<button class="btn sm pri" data-open="${r.id}">열기</button><button class="btn sm" data-print="${r.id}">출력</button><button class="btn sm" data-docx="${r.id}">파일 저장</button>`
+        : `<button class="btn sm pri" data-start="${f}">작성 시작</button>`}</div></div>`;
+  }).join('') + (c.program === 'cm' ? `<div class="stepcard future"><div class="n">확장 예정</div><h4>사례관리 차트</h4><div class="small">서비스계획 · 과정기록 · 점검/평가 · 종결 서식을 이 자리에 추가할 수 있도록 구조를 잡아 두었습니다.</div></div>` : '');
+  $('#app').innerHTML = `
+    <div class="topbar"><button class="btn" id="bBack">‹ 대시보드</button><h1>${esc(cl.name || '')}</h1>${progBadge(c.program)}<span class="sp"></span>
+      <select class="btn" id="cStatus">${CASE_STATUS.map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div class="panel"><h2>대상자 정보</h2>
+      <div class="kv"><div><small>성명</small>${esc(cl.name || '')}</div><div><small>생년월일</small>${esc(cl.birth || '')} ${esc(ageOf(cl.birth))}</div>
+      <div><small>성별</small>${esc(cl.gender || '')}</div><div><small>연락처</small>${esc(cl.phone || '')}</div>
+      <div style="grid-column:1/-1"><small>주소</small>${esc(cl.address || '')}</div>
+      <div><small>접수번호</small>${esc(c.receiptNo || '')}</div><div><small>상담 시작</small>${fmtDT(c.createdAt)}</div></div>
+      <p class="small" style="margin:10px 0 0">서식에서 성명·생년월일·연락처·주소를 고치면 대상자 정보에도 반영됩니다.</p></div>
+    <div class="panel"><h2>${esc(p.name)} 진행</h2><div class="stepcards">${stepCards}</div></div>
+    <div class="panel"><h2>이 대상자의 다른 상담</h2>
+      ${others.length ? `<div class="list">${others.map(o => `<div class="row" data-case="${o.id}">${progBadge(o.program)} ${stepsHtml(o)}<div class="meta">${statusTag(o.status)}<br>${fmtDT(o.updatedAt)}</div></div>`).join('')}</div>` : '<p class="small">없음</p>'}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${Object.entries(PROGRAMS).map(([k, pp]) => `<button class="btn sm" data-newfor="${k}">＋ ${esc(pp.short)}</button>`).join('')}</div></div>
+    <div style="text-align:right"><button class="btn danger" id="bDelCase">이 상담 삭제</button></div>`;
+  $('#bBack').onclick = () => go({ name: 'dash' });
+  $('#cStatus').onchange = async e => { c.status = e.target.value; c.updatedAt = Date.now(); await putItem(c); toast('상태를 바꿨습니다'); };
+  $$('[data-open]').forEach(b => b.onclick = () => go({ name: 'form', recordId: b.dataset.open }));
+  $$('[data-print]').forEach(b => b.onclick = () => printRecord(S.records.get(b.dataset.print)));
+  $$('[data-docx]').forEach(b => b.onclick = () => saveDocx(S.records.get(b.dataset.docx)));
+  $$('[data-start]').forEach(b => b.onclick = async () => { const r = await createRecord(c, b.dataset.start); go({ name: 'form', recordId: r.id }); });
+  $$('[data-case]').forEach(r => r.onclick = () => go({ name: 'case', caseId: r.dataset.case }));
+  $$('[data-newfor]').forEach(b => b.onclick = () => newConsult(b.dataset.newfor, c.clientId));
+  $('#bDelCase').onclick = async () => {
+    if (!confirm(`${cl.name || ''}님의 ${p.name} 기록(서식 ${caseRecords(c).length}건)을 이 기기에서 삭제합니다. 되돌릴 수 없습니다. 삭제할까요?`)) return;
+    for (const r of caseRecords(c)) { S.records.delete(r.id); await delItem(r.id); }
+    S.cases.delete(c.id); await delItem(c.id);
+    if (![...S.cases.values()].some(x => x.clientId === c.clientId)) { S.clients.delete(c.clientId); await delItem(c.clientId); }
+    toast('삭제했습니다'); go({ name: 'dash' });
+  };
+}
+
+/* ---------------- 서식 입력 화면 ---------------- */
+let cur = null; // 현재 편집중인 record
+let saveTimer = null, savePending = false;
+function scheduleSave() {
+  savePending = true; const st = $('#saveSt'); if (st) st.textContent = '저장 중…';
+  clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 600);
+}
+async function flushSave() {
+  clearTimeout(saveTimer);
+  if (!savePending || !cur || !S.key) return;
+  savePending = false;
+  const r = cur; r.updatedAt = Date.now();
+  await putItem(r);
+  // 대상자·사례 정보 동기화
+  const c = S.cases.get(r.caseId), cl = S.clients.get(r.clientId), def = FORMS[r.form];
+  if (cl) {
+    let ch = false;
+    for (const [fk, ck] of Object.entries(def.prefill || {})) {
+      const v = r.data[fk]; if (typeof v === 'string' && v && v !== cl[ck]) { cl[ck] = v; ch = true; }
+    }
+    if (ch) { cl.updatedAt = Date.now(); await putItem(cl); }
+  }
+  if (c) {
+    if (typeof r.data.receiptNo === 'string' && r.data.receiptNo !== c.receiptNo && r.data.receiptNo) c.receiptNo = r.data.receiptNo;
+    c.updatedAt = Date.now(); await putItem(c);
+  }
+  const st = $('#saveSt'); if (st && cur === r) st.textContent = '저장됨 ' + fmtDT(r.updatedAt).slice(11);
+}
+window.addEventListener('pagehide', () => { flushSave(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+
+function fieldHtml(f, d) {
+  const lb = f.l ? `<span class="lb">${esc(f.l)}${f.hint ? ` <small>· ${esc(f.hint)}</small>` : ''}</span>` : '';
+  const v = d[f.k];
+  const wcls = (f.w === 2 || ['ta', 'table', 'sketch', 'needs', 'assess'].includes(f.t)) ? 'w2' : '';
+  switch (f.t) {
+    case 'sub': return `<div class="sub-h">${esc(f.l)}</div>`;
+    case 'note': return `<div class="note">${esc(f.l)}</div>`;
+    case 'ta': return `<div class="fld w2">${lb}<textarea data-k="${f.k}" rows="${f.rows || 4}">${esc(v || '')}</textarea>${f.pullNeeds ? '<div><button type="button" class="btn sm" id="pullNeeds">욕구조사표 요약 불러오기</button></div>' : ''}</div>`;
+    case 'radio': case 'checks': {
+      const multi = f.t === 'checks'; const arr = multi ? (v || []) : [v];
+      return `<div class="fld ${wcls}">${lb}<div class="chips">${f.opts.map(o => {
+        const L = optLabel(o); const on = arr.includes(L);
+        const chip = `<label class="chip"><input type="${multi ? 'checkbox' : 'radio'}" name="${f.k}" data-k="${f.k}" value="${esc(L)}" ${on ? 'checked' : ''}>${esc(L)}</label>`;
+        return optHasIn(o) ? `<span class="optwrap">${chip}<input class="opt-in" data-k="${f.k}__${esc(L)}" value="${esc(d[f.k + '__' + L] || '')}" placeholder="${esc(f.ph || '내용')}"></span>` : chip;
+      }).join('')}</div></div>`;
+    }
+    case 'table': {
+      const rows = Array.isArray(v) && v.length ? v : Array.from({ length: f.rows || 3 }, () => []);
+      return `<div class="fld w2">${lb}<div class="tblwrap"><table class="in" data-table="${f.k}"><thead><tr><th>#</th>${f.cols.map(c => `<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>
+        ${rows.map((row, ri) => `<tr><td class="no">${ri + 1}</td>${f.cols.map((c, ci) => `<td><input class="cellin" data-tk="${f.k}" data-r="${ri}" data-c="${ci}" value="${esc(row[ci] || '')}"></td>`).join('')}<td><button type="button" class="rowdel" data-delrow="${f.k}" data-r="${ri}" title="행 삭제">×</button></td></tr>`).join('')}
+        </tbody></table></div><div><button type="button" class="btn sm" data-addrow="${f.k}">＋ 행 추가</button></div></div>`;
+    }
+    case 'sketch': return `<div class="fld w2">${lb}<div class="sketch" data-sketch="${f.k}"><div class="sk-tools">
+        <button type="button" data-pen="#111" class="on"><span class="dot" style="background:#111"></span> 검정</button>
+        <button type="button" data-pen="#1d4ed8"><span class="dot" style="background:#1d4ed8"></span> 파랑</button>
+        <button type="button" data-pen="#dc2626"><span class="dot" style="background:#dc2626"></span> 빨강</button>
+        <button type="button" data-pen="erase">지우개</button>
+        <button type="button" data-skundo>되돌리기</button>
+        <button type="button" data-skclear>모두 지우기</button>
+        <span class="small">손가락이나 펜으로 쓰거나 그리세요</span></div><canvas width="1200" height="${f.tall ? 900 : 720}"></canvas></div></div>`;
+    case 'needs': return `<div class="fld w2" id="needsBox">${needsHtml(d)}</div>`;
+    case 'assess': return `<div class="fld w2">${ASSESS.map(([a, h], ai) => `<div class="as-card"><h5>${esc(a)}</h5><div class="hint">${esc(h)}</div><div class="as-3">
+        ${ASSESS_COLS.map((col, ci) => `<label class="fld"><span class="lb">${esc(col)}</span><textarea data-k="as_${ai}_${ci}" rows="3">${esc(d['as_' + ai + '_' + ci] || '')}</textarea></label>`).join('')}</div></div>`).join('')}</div>`;
+    case 'num': return `<label class="fld ${wcls}">${lb}<span class="unitwrap"><input data-k="${f.k}" inputmode="decimal" value="${esc(v || '')}"><span>${esc(f.unit || '')}</span></span></label>`;
+    case 'date': return `<label class="fld ${wcls}">${lb}<input type="date" data-k="${f.k}" value="${esc(v || '')}"></label>`;
+    case 'birth': return `<label class="fld ${wcls}">${lb}<input data-k="${f.k}" data-birth inputmode="numeric" placeholder="예) 19650312" value="${esc(v || '')}">${f.k === 'birth' ? `<small class="agehint">${esc(ageOf(v))}</small>` : ''}</label>`;
+    case 'tel': return `<label class="fld ${wcls}">${lb}<input type="tel" data-k="${f.k}" value="${esc(v || '')}"></label>`;
+    default: return `<label class="fld ${wcls}">${lb}<input type="text" data-k="${f.k}" value="${esc(v || '')}" ${f.t === 'sig' ? 'placeholder="성명"' : ''}></label>`;
+  }
+}
+function needsStats(d) {
+  const ns = d.ns || {}; let dom = 0, ind = 0, ph = 0, sum = 0; const perDom = [];
+  NEEDS.forEach((D, di) => {
+    let dHit = false, dSum = 0;
+    D[1].forEach((A, ai) => {
+      let aHit = false;
+      A[1].forEach((P, pi) => { const s = Number((ns[`${di}-${ai}-${pi}`] || {}).s || 0); if (s > 0) { ph++; sum += s; dSum += s; aHit = true; } });
+      if (aHit) { ind++; dHit = true; }
+    });
+    if (dHit) dom++; perDom.push(dSum);
+  });
+  return { dom, ind, ph, sum, perDom };
+}
+function needsHtml(d) {
+  const ns = d.ns || {}; const st = needsStats(d);
+  const famLabel = i => d['fam' + i] ? `(${i}) ${d['fam' + i]}` : `(${i})`;
+  return `<div class="ns-sum" id="nsSum"><span><b>${st.dom}</b>개 영역</span><span><b>${st.ind}</b>개 지표</span><span><b>${st.ph}</b>개 현상</span><span>점수 합계 <b>${st.sum}</b>점</span></div>` +
+    NEEDS.map((D, di) => `<details class="ns-dom" open><summary>${esc(D[0])} <span class="small">(${domMax(D)})</span><span class="tot" data-domtot="${di}">${st.perDom[di] ? st.perDom[di] + '점' : ''}</span></summary>
+      ${D[1].map((A, ai) => `<div class="ns-area"><h5>${esc(A[0])}</h5>${A[1].map((P, pi) => {
+        const key = `${di}-${ai}-${pi}`; const it = ns[key] || {}; const s = it.s ?? '';
+        return `<div class="ns-row"><span class="ph">${esc(P)}</span>
+          <select data-ns="${key}" class="${Number(s) > 0 ? 'has' : ''}"><option value="">-</option>${Array.from({ length: 11 }, (_, n) => `<option ${String(s) === String(n) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          <span class="tg">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-nst="${key}" data-n="${n}" class="${(it.t || []).includes(n) ? 'on' : ''}" title="${esc(famLabel(n))}">${d['fam' + n] ? esc(d['fam' + n].slice(0, 3)) : '(' + n + ')'}</button>`).join('')}</span></div>`;
+      }).join('')}</div>`).join('')}</details>`).join('');
+}
+function needsSummaryText(d) {
+  const ns = d.ns || {}; const st = needsStats(d); const lines = [];
+  NEEDS.forEach((D, di) => D[1].forEach((A, ai) => A[1].forEach((P, pi) => {
+    const it = ns[`${di}-${ai}-${pi}`]; if (it && Number(it.s) > 0) lines.push(`${D[0]} > ${A[0]} > ${P}: ${it.s}점`);
+  })));
+  return `[욕구조사 결과] ${st.dom}개 영역, ${st.ind}개 지표, ${st.ph}개 현상, 점수 합계 ${st.sum}점\n` + lines.join('\n') + (d.screening ? `\n[스크리닝 요약] ${d.screening}` : '');
+}
+
+function renderForm(recordId) {
+  const r = S.records.get(recordId); if (!r) return go({ name: 'dash' });
+  cur = r;
+  const def = FORMS[r.form]; const c = S.cases.get(r.caseId); const cl = S.clients.get(r.clientId) || {};
+  const d = r.data;
+  $('#app').innerHTML = `
+    <div class="formbar"><button class="btn" id="fBack">‹ 목록</button>
+      <div class="ttl">${esc(def.short)}<small>${esc(cl.name || '')} · ${esc(PROGRAMS[c.program].name)}</small></div>
+      <span class="sp" style="flex:1"></span><span class="savest" id="saveSt">저장됨</span>
+      <button class="btn" id="fDone">${r.status === '완료' ? '✓ 완료됨' : '작성 완료'}</button>
+      <button class="btn" id="fPrint">출력</button><button class="btn pri" id="fDocx">파일 저장</button></div>
+    <div class="formwrap" id="fw">
+      <div class="form-title">${esc(def.title(d))}</div>${def.subtitle ? `<div style="text-align:center" class="small">${esc(def.subtitle)}</div>` : ''}
+      ${def.sections.length > 3 ? `<div class="secnav">${def.sections.map((s, i) => `<button type="button" data-jump="${i}">${esc(s.t)}</button>`).join('')}</div>` : ''}
+      ${def.sections.map((s, i) => `<fieldset class="sec" id="sec${i}"><legend>${esc(s.t)}</legend><div class="fields">${s.f.map(f => fieldHtml(f, d)).join('')}</div></fieldset>`).join('')}
+      <div style="display:flex;justify-content:space-between;margin-top:24px;gap:8px;flex-wrap:wrap">
+        <button class="btn danger" id="fDel">이 서식 삭제</button>
+        <span class="small">입력하는 즉시 이 기기에 암호화 저장됩니다.</span></div>
+    </div>`;
+  const fw = $('#fw');
+  $('#fBack').onclick = async () => { await flushSave(); cur = null; go({ name: 'case', caseId: r.caseId }); };
+  $('#fDone').onclick = async () => { r.status = r.status === '완료' ? '작성중' : '완료'; savePending = true; await flushSave(); $('#fDone').textContent = r.status === '완료' ? '✓ 완료됨' : '작성 완료'; toast(r.status === '완료' ? '작성 완료로 표시했습니다' : '작성중으로 되돌렸습니다'); };
+  $('#fPrint').onclick = async () => { await flushSave(); printRecord(r); };
+  $('#fDocx').onclick = async () => { await flushSave(); saveDocx(r); };
+  $('#fDel').onclick = async () => {
+    if (!confirm(`이 서식(${def.short}) 기록을 삭제합니다. 되돌릴 수 없습니다. 삭제할까요?`)) return;
+    savePending = false; S.records.delete(r.id); await delItem(r.id); cur = null; toast('삭제했습니다'); go({ name: 'case', caseId: r.caseId });
+  };
+  $$('[data-jump]').forEach(b => b.onclick = () => { const el = $('#sec' + b.dataset.jump); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' }); });
+
+  // 입력 처리
+  fw.addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset.tk) { const k = el.dataset.tk; const rows = getTable(d, k); (rows[+el.dataset.r] ||= [])[+el.dataset.c] = el.value; d[k] = rows; return scheduleSave(); }
+    const k = el.dataset.k; if (!k) return;
+    if (el.type === 'checkbox') d[k] = $$(`input[type=checkbox][data-k="${CSS.escape(k)}"]`, fw).filter(i => i.checked).map(i => i.value);
+    else if (el.type === 'radio') d[k] = el.value;
+    else d[k] = el.value;
+    if (el.classList.contains('opt-in') && el.value) autoCheckOpt(fw, d, k);
+    if (/^fam\d$/.test(k)) refreshNeeds();
+    if (k === 'birth') {
+      const h = el.parentElement.querySelector('.agehint'); if (h) h.textContent = ageOf(el.value);
+      const a = ages(el.value); const ai = $('input[data-k="age"]', fw);
+      if (a && ai && (!d.age || d.age === d._autoAge)) { d.age = d._autoAge = String(a.man); ai.value = d.age; }
+    }
+    if (k === 'year') $('.form-title', fw).textContent = def.title(d);
+    scheduleSave();
+  });
+  fw.addEventListener('change', e => {
+    const el = e.target;
+    if (el.dataset.ns) { const it = (d.ns ||= {})[el.dataset.ns] ||= {}; it.s = el.value === '' ? '' : Number(el.value); el.classList.toggle('has', Number(el.value) > 0); updateNeedsSum(); scheduleSave(); }
+    if (el.dataset.birth !== undefined) { const nv = normBirth(el.value); if (nv !== el.value) { el.value = nv; d[el.dataset.k] = nv; scheduleSave(); } }
+  });
+  // 라디오: 다시 누르면 선택 해제
+  fw.addEventListener('click', e => {
+    const el = e.target;
+    if (el.type === 'radio' && el.dataset.k && d[el.dataset.k] === el.value && el._wasOn) {
+      el.checked = false; d[el.dataset.k] = ''; scheduleSave();
+    }
+    if (el.dataset.nst) {
+      const it = (d.ns ||= {})[el.dataset.nst] ||= {}; const n = +el.dataset.n; it.t ||= [];
+      it.t = it.t.includes(n) ? it.t.filter(x => x !== n) : [...it.t, n].sort(); el.classList.toggle('on'); scheduleSave();
+    }
+    if (el.dataset.addrow) { flushTableFromDom(fw, d, el.dataset.addrow); const rows = getTable(d, el.dataset.addrow); rows.push([]); d[el.dataset.addrow] = rows; scheduleSave(); rerenderField(el.dataset.addrow); }
+    if (el.dataset.delrow) { const rows = getTable(d, el.dataset.delrow); rows.splice(+el.dataset.r, 1); d[el.dataset.delrow] = rows; scheduleSave(); rerenderField(el.dataset.delrow); }
+    if (el.id === 'pullNeeds') {
+      const nr = [...S.records.values()].find(x => x.caseId === r.caseId && x.form === 'cm_needs');
+      if (!nr) return toast('이 사례에 작성된 욕구조사표가 없습니다');
+      const ta = $('textarea[data-k="evalNeeds"]', fw); ta.value = needsSummaryText(nr.data); d.evalNeeds = ta.value; scheduleSave(); toast('불러왔습니다');
+    }
+  });
+  fw.addEventListener('pointerdown', e => { const lab = e.target.closest('label.chip'); if (lab) { const i = $('input', lab); i._wasOn = i.checked; } }, true);
+  function rerenderField(k) {
+    const f = allFields(def).find(x => x.k === k); const box = $(`[data-table="${k}"]`, fw).closest('.fld');
+    box.outerHTML = fieldHtml(f, d);
+  }
+  function refreshNeeds() { const nb = $('#needsBox', fw); if (nb) { const open = $$('details', nb).map(x => x.open); nb.innerHTML = needsHtml(d); $$('details', nb).forEach((x, i) => { if (open[i]) x.open = true; }); } }
+  function updateNeedsSum() {
+    const st = needsStats(d); const s = $('#nsSum', fw);
+    s.innerHTML = `<span><b>${st.dom}</b>개 영역</span><span><b>${st.ind}</b>개 지표</span><span><b>${st.ph}</b>개 현상</span><span>점수 합계 <b>${st.sum}</b>점</span>`;
+    st.perDom.forEach((v, i) => { const t = $(`[data-domtot="${i}"]`, fw); if (t) t.textContent = v ? v + '점' : ''; });
+  }
+  $$('[data-sketch]', fw).forEach(el => setupSketch(el, d, el.dataset.sketch));
+  $$('textarea', fw).forEach(autoGrow); fw.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') autoGrow(e.target); });
+}
+function autoGrow(t) { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 60) + 'px'; }
+function getTable(d, k) { return Array.isArray(d[k]) ? d[k].map(r => Array.isArray(r) ? r.slice() : []) : []; }
+function flushTableFromDom(fw, d, k) {
+  const rows = []; $$(`[data-tk="${k}"]`, fw).forEach(i => { (rows[+i.dataset.r] ||= [])[+i.dataset.c] = i.value; });
+  d[k] = rows.map(r => r || []);
+}
+function autoCheckOpt(fw, d, k) {
+  const [fk, L] = k.split('__'); const inp = $$(`input[data-k="${CSS.escape(fk)}"]`, fw).find(i => i.value === L); if (!inp || inp.checked) return;
+  inp.checked = true;
+  if (inp.type === 'radio') d[fk] = L; else d[fk] = $$(`input[type=checkbox][data-k="${CSS.escape(fk)}"]`, fw).filter(i => i.checked).map(i => i.value);
+}
+
+/* 생태도 그리기 */
+function setupSketch(el, d, k) {
+  const cv = $('canvas', el); const ctx = cv.getContext('2d');
+  let pen = '#111', drawing = false, last = null; const undo = [];
+  const load = src => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); if (src) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, cv.width, cv.height); im.src = src; } };
+  load(d[k]);
+  const pos = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * cv.width / b.width, (e.clientY - b.top) * cv.height / b.height]; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); undo.push(cv.toDataURL()); if (undo.length > 20) undo.shift(); drawing = true; last = pos(e); dot(last); });
+  cv.addEventListener('pointermove', e => { if (!drawing) return; const p = pos(e); line(last, p, e.pressure); last = p; });
+  const end = () => { if (!drawing) return; drawing = false; d[k] = cv.toDataURL('image/png'); scheduleSave(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  function style(pr) { ctx.strokeStyle = pen === 'erase' ? '#fff' : pen; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = pen === 'erase' ? 28 : 3 + (pr && pr !== 0.5 ? pr * 2 : 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; }
+  function dot(p) { style(); ctx.beginPath(); ctx.arc(p[0], p[1], ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); }
+  function line(a, b, pr) { style(pr); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  $$('[data-pen]', el).forEach(b => b.onclick = () => { pen = b.dataset.pen; $$('[data-pen]', el).forEach(x => x.classList.toggle('on', x === b)); });
+  $('[data-skundo]', el).onclick = () => { const u = undo.pop(); if (!u) return; load(u); setTimeout(() => { d[k] = cv.toDataURL('image/png'); scheduleSave(); }, 50); };
+  $('[data-skclear]', el).onclick = () => { if (!confirm('생태도를 모두 지울까요?')) return; undo.push(cv.toDataURL()); load(''); d[k] = ''; scheduleSave(); };
+}
+
+/* ---------------- 출력용 문서 모델 ----------------
+   blocks: {type:'title'|'p'|'gap'|'table'|'pagebreak'}
+   table: {cols:[비율], rows:[[{t, h, cs, rs, img, c, sm}]]}
+*/
+function valText(f, d) {
+  const v = d[f.k];
+  switch (f.t) {
+    case 'radio': case 'checks': {
+      const arr = f.t === 'checks' ? (v || []) : [v];
+      return f.opts.map(o => { const L = optLabel(o); const on = arr.includes(L); const ex = d[f.k + '__' + L];
+        return `${on ? '■' : '□'}${L}${optHasIn(o) ? `(${on && ex ? ex : '      '})` : ''}`; }).join('  ');
+    }
+    case 'date': return fmtDate(v);
+    case 'birth': return f.k === 'birth' && ages(v) ? `${normBirth(v)} (${ageOf(v)})` : normBirth(v || '');
+    case 'num': return v ? `${v} ${f.unit || ''}` : (f.unit ? `          ${f.unit}` : '');
+    default: return v || '';
+  }
+}
+function buildDoc(r) {
+  const def = FORMS[r.form]; const d = r.data; const blocks = [];
+  blocks.push({ type: 'title', text: def.title(d) });
+  if (def.subtitle) blocks.push({ type: 'p', cls: 'c', text: def.subtitle });
+  const KV = [16, 34, 16, 34];
+  for (const s of def.sections) {
+    if (s.internal) continue;
+    if (s.f.length === 1 && s.f[0].k === 'year') continue;
+    if (s.f.every(f => f.optional && !d[f.k])) continue;
+    let rows = [{ cells: [{ t: s.t, cs: 4, cls: 't' }] }]; let half = null; let started = false;
+    const flushHalf = () => { if (half) { rows.push({ cells: [...half, { t: '', cls: 'h' }, { t: '' }] }); half = null; } };
+    const closeTable = () => { flushHalf(); if (rows.length) blocks.push({ type: 'table', cols: KV, rows: rows.map(x => x.cells) }); rows = []; started = true; };
+    for (const f of s.f) {
+      if (f.t === 'sub') { flushHalf(); rows.push({ cells: [{ t: f.l, cs: 4, cls: 'h' }] }); continue; }
+      if (f.t === 'note') { flushHalf(); rows.push({ cells: [{ t: f.l, cs: 4, cls: 'sm' }] }); continue; }
+      if (f.t === 'table') {
+        closeTable();
+        const n = f.cols.length; const data = getTable(d, f.k); const min = f.rows || 3;
+        const body = []; for (let i = 0; i < Math.max(min, data.length); i++) { const row = data[i] || []; body.push(f.cols.map((_, ci) => ({ t: row[ci] || '', cls: 'c' }))); }
+        const cols = f.numbered ? [6, ...Array(n).fill(94 / n)] : Array(n).fill(100 / n);
+        const head = (f.numbered ? [{ t: '연번', cls: 'h' }] : []).concat(f.cols.map(c => ({ t: c, cls: 'h' })));
+        const trows = [];
+        if (f.l !== s.t) trows.push([{ t: f.l, cs: cols.length, cls: 'h' }]);
+        trows.push(head);
+        body.forEach((b, i) => trows.push((f.numbered ? [{ t: String(i + 1), cls: 'c' }] : []).concat(b)));
+        blocks.push({ type: 'table', cols, rows: trows });
+        continue;
+      }
+      if (f.t === 'sketch') { if (f.optional && !d[f.k]) continue; closeTable(); blocks.push({ type: 'table', cols: [100], rows: [...(f.l !== s.t ? [[{ t: f.l, cls: 'h' }]] : []), [d[f.k] ? { img: d[f.k], ratio: f.tall ? 0.75 : 0.6 } : { t: '\n\n\n\n\n\n\n\n' }]] }); continue; }
+      if (f.t === 'needs') { closeTable(); blocks.push(...needsDoc(d)); continue; }
+      if (f.t === 'assess') { closeTable(); blocks.push(...assessDoc(d)); continue; }
+      if (f.t === 'sig') { flushHalf(); rows.push({ cells: [{ t: f.l, cls: 'h' }, { t: `${d[f.k] || ''}          (인)`, cs: 3 }] }); continue; }
+      const wide = f.w === 2 || f.t === 'ta';
+      const lab = { t: f.l, cls: 'h' };
+      if (wide) {
+        flushHalf();
+        const txt = valText(f, d);
+        rows.push({ cells: [lab, { t: f.t === 'ta' ? (txt || '\n\n') : txt, cs: 3 }] });
+      } else {
+        const cell = { t: valText(f, d) };
+        if (half) { rows.push({ cells: [...half, lab, cell] }); half = null; } else half = [lab, cell];
+      }
+    }
+    flushHalf();
+    if (rows.length) blocks.push({ type: 'table', cols: KV, rows: rows.map(x => x.cells) });
+  }
+  if (def.footer) blocks.push({ type: 'gap' }, ...def.footer(d, S));
+  const internal = def.sections.filter(s => s.internal && s.f.some(f => d[f.k]));
+  if (internal.length) {
+    blocks.push({ type: 'pagebreak' });
+    for (const s of internal) blocks.push({ type: 'table', cols: [16, 84], rows: [[{ t: s.t, cs: 2, cls: 't' }], ...s.f.map(f => [{ t: f.l, cls: 'h' }, { t: d[f.k] || '' }])] });
+  }
+  return blocks;
+}
+function needsDoc(d) {
+  const ns = d.ns || {}; const st = needsStats(d); const out = [];
+  const rows = [[{ t: '영역', cls: 'h' }, { t: '지표', cls: 'h' }, { t: '현상', cls: 'h' }, { t: '점수', cls: 'h' }, { t: '대상', cls: 'h' }]];
+  NEEDS.forEach((D, di) => {
+    const dn = D[1].reduce((a, A) => a + A[1].length, 0); let firstD = true;
+    D[1].forEach((A, ai) => {
+      let firstA = true;
+      A[1].forEach((P, pi) => {
+        const it = ns[`${di}-${ai}-${pi}`] || {}; const row = [];
+        if (firstD) { row.push({ t: `${D[0]}\n(${domMax(D)})`, rs: dn, cls: 'c' }); firstD = false; }
+        if (firstA) { row.push({ t: A[0], rs: A[1].length, cls: 'c' }); firstA = false; }
+        row.push({ t: P }, { t: it.s === '' || it.s == null ? '' : String(it.s), cls: 'c' }, { t: (it.t || []).map(n => `(${n})`).join(''), cls: 'c' });
+        rows.push(row);
+      });
+    });
+  });
+  rows.push([{ t: '합계', cls: 'h' }, { t: `( ${st.dom} )개 영역   ( ${st.ind} )개 지표   ( ${st.ph} )개 현상      점수 합계 : ${st.sum} 점`, cs: 4 }]);
+  out.push({ type: 'table', cols: [14, 22, 40, 10, 14], rows, small: true });
+  return out;
+}
+function assessDoc(d) {
+  const rows = [[{ t: '고려사항 / 구분', cls: 'h' }, ...ASSESS_COLS.map(c => ({ t: c, cls: 'h' }))]];
+  ASSESS.forEach(([a, h], ai) => rows.push([{ t: `${a}\n${h.replace(/ · /g, '\n- ').replace(/^/, '- ')}`, cls: 'sm' }, ...ASSESS_COLS.map((_, ci) => ({ t: d[`as_${ai}_${ci}`] || '' }))]));
+  return [{ type: 'table', cols: [19, 27, 27, 27], rows }];
+}
+
+/* HTML 렌더 (출력) */
+function docHtml(blocks) {
+  return `<div class="doc">${blocks.map(b => {
+    if (b.type === 'title') return `<div class="dt">${esc(b.text)}</div>`;
+    if (b.type === 'p') return `<p class="${b.cls || ''}">${esc(b.text)}</p>`;
+    if (b.type === 'gap') return '<div class="gap"></div>';
+    if (b.type === 'pagebreak') return '<div style="page-break-before:always"></div>';
+    return `<table>${'<colgroup>' + b.cols.map(w => `<col style="width:${w}%">`).join('') + '</colgroup>'}${b.rows.map(row => `<tr>${row.map(c =>
+      `<td class="${c.cls || ''}${b.small ? ' sm' : ''}"${c.cs > 1 ? ` colspan="${c.cs}"` : ''}${c.rs > 1 ? ` rowspan="${c.rs}"` : ''}>${c.img ? `<img src="${c.img}">` : (c.t ? esc(c.t) : '&nbsp;')}</td>`).join('')}</tr>`).join('')}</table>`;
+  }).join('')}</div>`;
+}
+function printRecord(r) {
+  if (!r) return;
+  $('#print').innerHTML = docHtml(buildDoc(r));
+  const imgs = $$('#print img');
+  Promise.all(imgs.map(i => i.complete ? 0 : new Promise(res => { i.onload = i.onerror = res; }))).then(() => {
+    setTimeout(() => { window.print(); }, 60);
+  });
+}
+window.addEventListener('afterprint', () => { $('#print').innerHTML = ''; });
+
+/* ---------------- DOCX 생성 (한글·Word에서 열림) ---------------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) { // files: [{name, data:Uint8Array}] - 무압축(store)
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true);
+    lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nm, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true);
+    ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + sz;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+const xe = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+function buildDocx(blocks) {
+  const PAGE_W = 11906 - 1400; // A4 폭 - 좌우 여백(0.7cm*2... 약 1.23cm)
+  const media = []; let docPrId = 1;
+  const run = (t, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕"/>${o.b ? '<w:b/>' : ''}<w:sz w:val="${o.sz || 18}"/><w:szCs w:val="${o.sz || 18}"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
+  const para = (t, o = {}) => (String(t ?? '').split('\n')).map(line =>
+    `<w:p><w:pPr><w:spacing w:before="${o.before || 0}" w:after="${o.after || 0}" w:line="${o.line || 260}" w:lineRule="auto"/>${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${line ? run(line, o) : ''}</w:p>`).join('');
+  const imgXml = (dataUrl, wTw, ratio = 0.6) => {
+    const bytes = unb64(dataUrl.split(',')[1]); const n = media.length + 1; media.push({ name: `word/media/img${n}.png`, data: bytes });
+    const cx = Math.round(wTw * 635), cy = Math.round(cx * ratio); const id = docPrId++;
+    return `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="그림${id}"/>
+<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:nvPicPr><pic:cNvPr id="${id}" name="img${n}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  };
+  const table = b => {
+    const tw = b.cols.map(p => Math.round(p / 100 * PAGE_W));
+    const ncol = tw.length; const sz = b.small ? 16 : 18;
+    // 그리드 배치 (rowspan 계산)
+    const occ = []; // occ[r][c] = {cell, start:boolean, span}
+    b.rows.forEach((row, ri) => {
+      occ[ri] ||= []; let ci = 0;
+      for (const cell of row) {
+        while (occ[ri][ci]) ci++;
+        const cs = cell.cs || 1, rs = cell.rs || 1;
+        for (let rr = 0; rr < rs; rr++) { occ[ri + rr] ||= []; occ[ri + rr][ci] = { cell, start: rr === 0, cs, last: rr === rs - 1, rs }; for (let k = 1; k < cs; k++) occ[ri + rr][ci + k] = { skip: true }; }
+        ci += cs;
+      }
+    });
+    let x = `<w:tbl><w:tblPr><w:tblW w:w="${PAGE_W}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr>
+<w:tblGrid>${tw.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+    occ.forEach(row => {
+      x += '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+      for (let ci = 0; ci < ncol; ci++) {
+        const o = row[ci];
+        if (!o) { x += `<w:tc><w:tcPr><w:tcW w:w="${tw[ci]}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`; continue; }
+        if (o.skip) continue;
+        const w = tw.slice(ci, ci + o.cs).reduce((a, v) => a + v, 0);
+        const c = o.cell; const shade = c.cls === 't' ? 'D6D6D6' : c.cls === 'h' ? 'E9E9E9' : '';
+        const vm = o.rs > 1 ? (o.start ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>') : '';
+        x += `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.cs > 1 ? `<w:gridSpan w:val="${o.cs}"/>` : ''}${vm}${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>`;
+        if (!o.start) x += '<w:p/>';
+        else if (c.img) x += imgXml(c.img, w - 200, c.ratio);
+        else x += para(c.t, { b: c.cls === 'h' || c.cls === 't', jc: (c.cls === 'h' || c.cls === 't' || c.cls === 'c') ? 'center' : '', sz: c.cls === 'sm' ? 15 : sz });
+        x += '</w:tc>';
+      }
+      x += '</w:tr>';
+    });
+    return x + '</w:tbl>';
+  };
+  let body = '';
+  for (const b of blocks) {
+    if (b.type === 'title') body += para(b.text, { b: 1, sz: 32, jc: 'center', after: 160 });
+    else if (b.type === 'p') body += para(b.text, { sz: 20, jc: b.cls === 'c' ? 'center' : b.cls === 'r' ? 'right' : '', before: 80, after: 40 });
+    else if (b.type === 'gap') body += para('', { sz: 10 });
+    else if (b.type === 'pagebreak') body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    else body += table(b) + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>';
+  }
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="700" w:bottom="850" w:left="700" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${media.map((m, i) => `<Relationship Id="rIdImg${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img${i + 1}.png"/>`).join('')}</Relationships>`;
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+  const root = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+  return zip([
+    { name: '[Content_Types].xml', data: enc.encode(ct) },
+    { name: '_rels/.rels', data: enc.encode(root) },
+    { name: 'word/document.xml', data: enc.encode(doc) },
+    { name: 'word/_rels/document.xml.rels', data: enc.encode(rels) },
+    ...media,
+  ]);
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+const safeName = s => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_');
+function saveDocx(r) {
+  if (!r) return;
+  const cl = S.clients.get(r.clientId) || {};
+  download(buildDocx(buildDoc(r)), `${safeName(cl.name || '대상자')}_${safeName(FORMS[r.form].short)}_${ymd()}.docx`);
+  toast('파일을 저장했습니다 (한글·Word에서 열 수 있습니다)');
+}
+
+/* ---------------- 설정 ---------------- */
+function openSettings(first) {
+  modal(`<h2>${first ? '기본 설정' : '설정'}</h2>
+    <div class="fields">
+      <label class="fld w2"><span class="lb">기관명 <small>(희망온돌 신청서 "○○장 귀하" 등에 사용)</small></span><input id="sOrg" value="${esc(S.settings.orgName)}" placeholder="예) ○○장애인복지관"></label>
+      <label class="fld"><span class="lb">상담자(작성자) 이름</span><input id="sCoun" value="${esc(S.settings.counselor)}"></label>
+      <label class="fld"><span class="lb">자동 잠금 (분)</span><input id="sLock" inputmode="numeric" value="${esc(S.settings.autoLockMin)}"></label>
+    </div>
+    ${first ? '' : `<h2 style="margin-top:22px">비밀번호 변경</h2><div class="fields">
+      <label class="fld"><span class="lb">새 비밀번호</span><input id="sPw1" type="password" autocomplete="new-password"></label>
+      <label class="fld"><span class="lb">새 비밀번호 확인</span><input id="sPw2" type="password" autocomplete="new-password"></label></div>`}
+    <p class="small" style="margin-top:14px">기록은 이 기기의 브라우저 저장소에만 암호화되어 저장됩니다. 브라우저의 "방문 기록/사이트 데이터 삭제"를 하면 기록이 사라지니, [백업]으로 파일을 보관해 두세요.</p>
+    <div class="acts"><button class="btn" id="sX">닫기</button><button class="btn pri" id="sOk">저장</button></div>`, box => {
+    $('#sX', box).onclick = () => { closeModal(); };
+    $('#sOk', box).onclick = async () => {
+      S.settings.orgName = $('#sOrg', box).value.trim(); S.settings.counselor = $('#sCoun', box).value.trim();
+      S.settings.autoLockMin = Math.max(1, Math.min(120, parseInt($('#sLock', box).value, 10) || 10));
+      const p1 = $('#sPw1', box), p2 = $('#sPw2', box);
+      if (p1 && p1.value) {
+        if (p1.value.length < 6) return toast('비밀번호는 6자 이상');
+        if (p1.value !== p2.value) return toast('두 비밀번호가 다릅니다');
+        await changePassword(p1.value);
+      }
+      await putItem(S.settings); resetIdle(); closeModal(); render(); toast('저장했습니다');
+    };
+  });
+}
+async function changePassword(pw) {
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16))); const iter = 310000;
+  const key = await deriveKey(pw, salt, iter);
+  const all = [...S.clients.values(), ...S.cases.values(), ...S.records.values(), S.settings];
+  const enced = []; for (const o of all) enced.push({ id: o.id, ...(await encObj(key, o)) });
+  const verifier = await encObj(key, { ok: 'sangdam' });
+  await tx('items', 'readwrite', st => { st.clear(); enced.forEach(e => st.put(e)); });
+  await metaPut({ k: 'auth', salt, iter, verifier });
+  S.key = key; S.salt = salt; S.iter = iter;
+  toast('비밀번호를 바꿨습니다');
+}
+
+/* ---------------- 백업 / 복원 ---------------- */
+function openBackup() {
+  modal(`<h2>백업 · 복원</h2>
+    <p>백업 파일은 <b>지금 비밀번호로 암호화</b>되어 저장됩니다. 파일만으로는 내용을 볼 수 없으며, 복원할 때 백업 당시 비밀번호가 필요합니다.</p>
+    <p class="small">백업 파일은 기관이 허용한 안전한 장소(기관 PC, 암호 걸린 USB 등)에 보관하세요. 개인 메신저나 개인 클라우드에 올리지 마세요.</p>
+    <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="bkDo">백업 파일 저장</button>
+      <label class="btn">백업 파일 불러오기<input type="file" id="bkIn" accept=".sdbak,.json,application/json" hidden></label></div>
+    <p class="small">마지막 백업: ${S.settings.lastBackup ? fmtDT(S.settings.lastBackup) : '없음'}</p>
+    <div class="acts"><button class="btn" id="bkX">닫기</button></div>`, box => {
+    $('#bkX', box).onclick = closeModal;
+    $('#bkDo', box).onclick = async () => { await doBackup(); closeModal(); };
+    $('#bkIn', box).onchange = e => { const f = e.target.files[0]; if (f) restoreBackup(f); };
+  });
+}
+async function doBackup() {
+  await flushSave();
+  S.settings.lastBackup = Date.now(); await putItem(S.settings);
+  const auth = await metaGet('auth'); const items = await itemsAll();
+  const out = { app: 'sangdam-dashboard', v: 1, createdAt: new Date().toISOString(), salt: auth.salt, iter: auth.iter, verifier: auth.verifier, items };
+  download(new Blob([JSON.stringify(out)], { type: 'application/json' }), `상담기록_백업_${ymd()}.sdbak`);
+  toast('백업 파일을 저장했습니다'); if (S.view.name === 'dash') renderDash();
+}
+async function restoreBackup(file) {
+  let j; try { j = JSON.parse(await file.text()); } catch { return toast('백업 파일을 읽을 수 없습니다'); }
+  if (j.app !== 'sangdam-dashboard') return toast('이 앱의 백업 파일이 아닙니다');
+  modal(`<h2>백업 불러오기</h2><p>백업 파일을 만들 때의 비밀번호를 입력하세요. 같은 기록은 더 최근 것으로 합쳐집니다.</p>
+    <div class="fld"><input id="rPw" type="password"></div><div class="err small" id="rErr" style="color:var(--rose)"></div>
+    <div class="acts"><button class="btn" id="rX">취소</button><button class="btn pri" id="rOk">불러오기</button></div>`, box => {
+    $('#rX', box).onclick = closeModal;
+    $('#rOk', box).onclick = async () => {
+      const err = $('#rErr', box); err.textContent = '확인 중...';
+      let key; try { key = await deriveKey($('#rPw', box).value, j.salt, j.iter); await decObj(key, j.verifier); } catch { err.textContent = '비밀번호가 맞지 않습니다.'; return; }
+      let added = 0, updated = 0;
+      for (const it of j.items) {
+        let o; try { o = await decObj(key, it); } catch { continue; }
+        if (o.kind === 'settings') continue;
+        const map = o.kind === 'client' ? S.clients : o.kind === 'case' ? S.cases : o.kind === 'record' ? S.records : null; if (!map) continue;
+        const ex = map.get(o.id);
+        if (!ex) { added++; } else if ((o.updatedAt || 0) > (ex.updatedAt || 0)) { updated++; } else continue;
+        map.set(o.id, o); await putItem(o);
+      }
+      closeModal(); toast(`불러오기 완료: 새 기록 ${added}건, 갱신 ${updated}건`); render();
+    };
+  });
+}
+
+boot();
+</script>
+</body>
+</html>
