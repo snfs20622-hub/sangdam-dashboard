@@ -1067,6 +1067,7 @@ function scheduleSave() {
   clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 600);
 }
 async function flushSave() {
+  for (const fn of [...pendingSketch]) fn();
   clearTimeout(saveTimer);
   if (!savePending || !cur || !S.key) return;
   savePending = false;
@@ -1278,22 +1279,38 @@ function autoCheckOpt(fw, d, k) {
 }
 
 /* 생태도 그리기 */
+// 그리기: 획(stroke) 단위로 기억해 두고, 손을 뗀 뒤 잠시 멈추면 한 번만 그림으로 저장 (태블릿 끊김 방지)
+const pendingSketch = new Set();
 function setupSketch(el, d, k) {
   const cv = $('canvas', el); const ctx = cv.getContext('2d');
-  let pen = '#111', drawing = false, last = null; const undo = [];
-  const load = src => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); if (src) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, cv.width, cv.height); im.src = src; } };
-  load(d[k]);
+  let pen = '#111', drawing = false, last = null, base = null, strokes = [], curStroke = null, timer = null;
+  const commit = () => { clearTimeout(timer); pendingSketch.delete(commit); d[k] = (base || strokes.length) ? cv.toDataURL('image/png') : ''; savePending = true; scheduleSave(); };
+  const later = () => { clearTimeout(timer); pendingSketch.add(commit); timer = setTimeout(commit, 900); };
+  const redraw = () => {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    if (base) ctx.drawImage(base, 0, 0, cv.width, cv.height);
+    for (const st of strokes) { const p = st.pts; dot(p[0], st); for (let i = 1; i < p.length; i++) seg(p[i - 1], p[i], st); }
+  };
+  if (d[k]) { const im = new Image(); im.onload = () => { base = im; redraw(); }; im.src = d[k]; } else redraw();
   const pos = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * cv.width / b.width, (e.clientY - b.top) * cv.height / b.height]; };
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); undo.push(cv.toDataURL()); if (undo.length > 20) undo.shift(); drawing = true; last = pos(e); dot(last); });
-  cv.addEventListener('pointermove', e => { if (!drawing) return; const p = pos(e); line(last, p, e.pressure); last = p; });
-  const end = () => { if (!drawing) return; drawing = false; d[k] = cv.toDataURL('image/png'); scheduleSave(); };
-  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  function style(pr) { ctx.strokeStyle = pen === 'erase' ? '#fff' : pen; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = pen === 'erase' ? 28 : 3 + (pr && pr !== 0.5 ? pr * 2 : 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; }
-  function dot(p) { style(); ctx.beginPath(); ctx.arc(p[0], p[1], ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); }
-  function line(a, b, pr) { style(pr); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  const widthOf = pr => pen === 'erase' ? 28 : 3 + (pr && pr !== 0.5 ? pr * 2 : 0);
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}
+    clearTimeout(timer); drawing = true; last = pos(e);
+    curStroke = { c: pen === 'erase' ? '#fff' : pen, w: widthOf(e.pressure), pts: [last] }; strokes.push(curStroke); dot(last, curStroke);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs.length ? evs : [e]) { const p = pos(ev); seg(last, p, curStroke); curStroke.pts.push(p); last = p; }
+  });
+  const end = () => { if (!drawing) return; drawing = false; later(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('lostpointercapture', end);
+  function dot(p, st) { ctx.fillStyle = st.c; ctx.beginPath(); ctx.arc(p[0], p[1], st.w / 2, 0, Math.PI * 2); ctx.fill(); }
+  function seg(a, b, st) { ctx.strokeStyle = st.c; ctx.lineWidth = st.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
   $$('[data-pen]', el).forEach(b => b.onclick = () => { pen = b.dataset.pen; $$('[data-pen]', el).forEach(x => x.classList.toggle('on', x === b)); });
-  const ub = $('[data-skundo]', el); if (ub) ub.onclick = () => { const u = undo.pop(); if (!u) return; load(u); setTimeout(() => { d[k] = cv.toDataURL('image/png'); scheduleSave(); }, 50); };
-  $('[data-skclear]', el).onclick = () => { if (!confirm('그린 내용을 모두 지울까요?')) return; undo.push(cv.toDataURL()); load(''); d[k] = ''; scheduleSave(); };
+  const ub = $('[data-skundo]', el); if (ub) ub.onclick = () => { if (!strokes.length) return; strokes.pop(); redraw(); later(); };
+  $('[data-skclear]', el).onclick = () => { if (!confirm('그린 내용을 모두 지울까요?')) return; base = null; strokes = []; redraw(); commit(); };
 }
 
 /* ---------------- 출력용 문서 모델 ----------------
