@@ -560,6 +560,12 @@ const FORMS = {
         { k: 'applyDate', l: '신청일', t: 'date', def: 'today' }, { k: 'applyOrg', l: '신청기관', def: 'org' },
         { k: 'staff', l: '담당자명', def: 'counselor' },
       ]},
+      { t: '심사 결과 (서식 외 · 내부용)', internal: true, f: [
+        { k: 'decision', l: '결과', t: 'radio', opts: ['의결', '미의결'] },
+        { k: 'decidedAmount', l: '의결 금액', t: 'num', unit: '원' },
+        { k: 'decisionDate', l: '결과 일자', t: 'date' },
+        { k: 'decisionNote', l: '결과 메모', t: 'ta', rows: 2 },
+      ]},
     ],
     footer: (d, S) => [
       { type: 'p', cls: 'c', text: `위와 같이 「${d.year || ''} 희망온돌 취약계층 위기가구 지원」을 신청합니다.` },
@@ -926,7 +932,7 @@ function renderDash() {
   list.sort((a, b) => b.updatedAt - a.updatedAt);
   const rows = list.map(c => {
     const P = prof.get(c.id);
-    const tags = [P.receiptNo && '접수 ' + P.receiptNo, P.gender, P.nation && P.nation !== '내국인' ? P.nation : '', P.disability, P.aidRaw || P.aid, P.region].filter(Boolean);
+    const tags = [P.receiptNo && '접수 ' + P.receiptNo, P.gender, P.nation && P.nation !== '내국인' ? P.nation : '', P.disability, P.aidRaw || P.aid, P.region, c.program === 'hope' && P.decision !== '결과 대기' ? P.decision + (P.decidedAmount ? ' ' + Number(P.decidedAmount).toLocaleString('ko-KR') + '원' : '') : ''].filter(Boolean);
     return `<div class="row" data-case="${c.id}">${S.selMode ? `<input type="checkbox" class="pick" data-pick="${c.id}" ${S.sel.has(c.id) ? 'checked' : ''}>` : ''}
       <div class="who"><b>${esc(P.name || '(이름 없음)')}</b><small>${esc(P.birth || '')}${P.man !== '' ? ` (만 ${P.man}세)` : ''}</small>${tags.length ? `<div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>
       ${progBadge(c.program)} ${stepsHtml(c)}
@@ -1062,6 +1068,9 @@ function caseProfile(c) {
     if (/F-?4|외국인|국내거소|외국국적/.test(txt)) { P.nation = '외국인'; P.natAuto = true; }
     else if (/다문화|결혼이민|국적\s*취득|귀화/.test(txt)) { P.nation = '다문화'; P.natAuto = true; }
   }
+  { const hr = all.filter(r => r.caseId === c.id && r.form === 'hope').pop(); const d = hr ? hr.data || {} : {};
+    P.decision = d.decision || (c.program === 'hope' ? '결과 대기' : ''); P.decidedAmount = d.decision === '의결' && d.decidedAmount ? Number(String(d.decidedAmount).replace(/[^\d]/g, '')) || 0 : '';
+    P.requested = c.program === 'hope' && d.amount ? Number(String(d.amount).replace(/[^\d]/g, '')) || 0 : ''; }
   P.disGroup = P.disability.replace(/\s*\((중증|경증)\)$/, '');
   P.region = residence(P.address); P.gu = P.region.split(' ')[0] || ''; P.dong = P.region.split(' ')[1] || '';
   P.links = caseLinks(c);
@@ -1076,6 +1085,7 @@ const STAT_DIMS = [
   { k: 'gender', l: '성별' }, { k: 'nation', l: '내국인 · 다문화 · 외국인', hint: '서식에 표시가 없으면 상담 글에서 찾은 값' }, { k: 'ageBand', l: '연령대' }, { k: 'gu', l: '거주지 (구 · 군)' }, { k: 'dong', l: '거주지 (동)', hint: '주소에 동 이름이 있을 때만 셉니다' },
   { k: 'disGroup', l: '장애유형', hint: '서식에 칸이 없으면 상담 글에서 찾은 유형' }, { k: 'aid', l: '수급여부' }, { k: 'route', l: '발굴(면접)경로', hint: '초기상담 · 희망온돌 서식 기준' },
   { k: 'links', l: '연계 자원', multi: true, hint: '한 사람이 여러 곳에 연계될 수 있어 합계가 인원보다 클 수 있습니다' },
+  { k: 'decision', l: '희망온돌 심사 결과', hint: '희망온돌 상담만 셉니다', only: 'hope' },
   { k: 'program', l: '사업별' }, { k: 'status', l: '진행 상태' },
 ];
 function statsRows(cases) {
@@ -1103,8 +1113,8 @@ function renderStats() {
   const people = new Set(cases.map(c => c.clientId)).size;
   const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''}" data-sf="${key}" data-v="${val}">${label}</button>`;
   const tallies = {};
-  const cards = STAT_DIMS.filter(d => !(f.program !== 'all' && d.k === 'program')).map(d => {
-    const T = tally(rows, d); tallies[d.k] = T; const { items, none } = T; const tot = rows.length || 1; const max = Math.max(1, ...items.map(x => x[1]));
+  const cards = STAT_DIMS.filter(d => !(f.program !== 'all' && d.k === 'program') && !(d.only && f.program !== 'all' && f.program !== d.only) && !(d.only && !rows.some(r => r.c.program === d.only))).map(d => {
+    const T = tally(d.only ? rows.filter(r => r.c.program === d.only) : rows, d); tallies[d.k] = T; const { items, none } = T; const tot = rows.length || 1; const max = Math.max(1, ...items.map(x => x[1]));
     return `<div class="scard"><h3>${esc(d.l)}</h3><p class="small">${d.hint ? esc(d.hint) + ' · ' : ''}${none ? `<button class="linkbtn" data-drill="${d.k}" data-v="미입력">미입력 ${none}건</button>` : '모두 입력됨'}</p>
       ${items.length ? `<div class="bars" role="table" aria-label="${esc(d.l)}">${items.map(([k, n]) => `<div class="bl brow" role="cell" data-drill="${d.k}" data-v="${esc(k)}" title="${esc(k)} · 눌러서 명단 보기">${esc(k)}</div><div class="bt brow" role="cell" data-drill="${d.k}" data-v="${esc(k)}" title="${esc(k)}: ${n}건 (${Math.round(n / tot * 100)}%) · 눌러서 명단 보기"><div class="bf" style="width:${(n / max * 100).toFixed(1)}%"></div></div><div class="bv brow" role="cell" data-drill="${d.k}" data-v="${esc(k)}"><b>${n}</b> · ${Math.round(n / tot * 100)}%</div>`).join('')}</div>` : '<p class="small">자료가 없습니다.</p>'}</div>`;
   }).join('');
@@ -1114,6 +1124,8 @@ function renderStats() {
     <div class="sec-h"><div class="chips-f">${chip('year', 'all', '전체 기간')}${years.map(y => chip('year', String(y), y + '년')).join('')}</div>
       <div class="chips-f">${chip('status', 'all', '모든 상태')}${CASE_STATUS.map(s => chip('status', s, s)).join('')}</div></div>
     <div class="stats-top"><div class="stile"><small>상담 건수</small><b>${cases.length}</b></div><div class="stile"><small>대상자 수</small><b>${people}</b></div>
+      ${rows.some(r => r.c.program === 'hope') ? (() => { const H = rows.filter(r => r.c.program === 'hope'); const ok = H.filter(r => r.P.decision === '의결'); const won = n => n >= 10000 ? `${Math.round(n / 10000).toLocaleString('ko-KR')}만원` : `${n.toLocaleString('ko-KR')}원`;
+        return `<div class="stile"><small>희망온돌 의결 / 신청</small><b>${ok.length} / ${H.length}</b></div><div class="stile"><small>의결 금액 합계</small><b>${won(ok.reduce((s2, r) => s2 + (r.P.decidedAmount || 0), 0))}</b><small>신청 ${won(H.reduce((s2, r) => s2 + (r.P.requested || 0), 0))}</small></div>`; })() : ''}
       <div class="stile"><small>진행중</small><b>${cases.filter(c => c.status === '진행중').length}</b></div><div class="stile"><small>완료 · 종결</small><b>${cases.filter(c => c.status !== '진행중').length}</b></div></div>
     <p class="small">상담 1건을 1명으로 셉니다. 막대 옆 숫자는 건수와 비율입니다. <b>막대를 누르면 해당하는 사람 명단이 나옵니다.</b> 장애유형 · 수급여부는 같은 대상자의 가장 최근 서식에서 가져옵니다.</p>
     ${cases.length ? `<div class="sgrid">${cards}</div>` : '<div class="empty">조건에 맞는 상담이 없습니다.</div>'}`;
@@ -1160,14 +1172,14 @@ function exportXlsx(cases, f) {
   if (!cases.length) return toast('내려받을 상담이 없습니다');
   if (!confirm(`상담 ${cases.length}건의 대상자 정보(이름 · 연락처 · 주소 포함)를 엑셀 파일로 저장합니다.\n\n이 파일은 암호화되지 않습니다. 업무용 기기에만 저장하고, 다 쓴 뒤에는 지워 주세요. 계속할까요?`)) return;
   const rows = statsRows([...cases].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)));
-  const head = ['접수번호', '성명', '성별', '내·외국인', '생년월일', '만 나이', '나이', '연락처', '주소', '거주지', '장애유형', '수급여부', '수급(상세)', '발굴(면접)경로', '연계 자원', '사업', '진행 상태', '상담 시작일', '최근 수정일', '작성한 서식'];
+  const head = ['접수번호', '성명', '성별', '내·외국인', '생년월일', '만 나이', '나이', '연락처', '주소', '거주지', '장애유형', '수급여부', '수급(상세)', '발굴(면접)경로', '연계 자원', '사업', '진행 상태', '희망온돌 신청금액', '심사 결과', '의결 금액', '상담 시작일', '최근 수정일', '작성한 서식'];
   const d10 = t => t ? new Date(t).toLocaleDateString('sv-SE') : '';
-  const list = [head].concat(rows.map(({ c, P, program, status }) => [P.receiptNo, P.name, P.gender, P.nation, P.birth, P.man, P.kor, P.phone, P.address, P.region, P.disability, P.aid, P.aidRaw, P.routeRaw || P.route, P.links.join(', '), program, status, d10(c.createdAt), d10(c.updatedAt),
+  const list = [head].concat(rows.map(({ c, P, program, status }) => [P.receiptNo, P.name, P.gender, P.nation, P.birth, P.man, P.kor, P.phone, P.address, P.region, P.disability, P.aid, P.aidRaw, P.routeRaw || P.route, P.links.join(', '), program, status, P.requested, c.program === 'hope' ? P.decision : '', P.decidedAmount, d10(c.createdAt), d10(c.updatedAt),
     caseRecords(c).map(r => FORMS[r.form].short + (r.status === '완료' ? '' : '(작성중)')).join(', ')]));
   const st = [['항목', '구분', '건수', '비율(%)']];
   for (const d of STAT_DIMS) { const { items, none } = tally(rows, d); for (const [k, n] of items) st.push([d.l, k, n, Math.round(n / rows.length * 1000) / 10]); if (none) st.push([d.l, '미입력', none, Math.round(none / rows.length * 1000) / 10]); }
   const blob = buildXlsx([
-    { name: '대상자 목록', rows: list, widths: [11, 10, 6, 10, 12, 8, 6, 14, 36, 18, 16, 12, 18, 20, 26, 10, 9, 12, 12, 34] },
+    { name: '대상자 목록', rows: list, widths: [11, 10, 6, 10, 12, 8, 6, 14, 36, 18, 16, 12, 18, 20, 26, 10, 9, 14, 10, 12, 12, 12, 34] },
     { name: '항목별 통계', rows: st, widths: [16, 26, 8, 9] },
   ]);
   download(blob, `상담목록_${today()}.xlsx`);
