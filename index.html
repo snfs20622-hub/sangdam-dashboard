@@ -107,6 +107,13 @@ input:focus,textarea:focus,select:focus{outline:2px solid #93b4f5;outline-offset
 .opt-in{width:150px!important;min-height:40px!important;padding:6px 9px!important}
 .sub-h{grid-column:1/-1;font-weight:800;color:var(--accent);margin-top:6px;border-left:4px solid var(--accent);padding-left:8px}
 .agehint{font-size:14px;font-weight:700;color:var(--green);min-height:21px}
+.para{grid-column:1/-1;white-space:pre-wrap;font-size:15px;line-height:1.65;background:#f8fafc;border-radius:10px;padding:10px 14px}
+.para.c{text-align:center;font-weight:700;background:none}
+table.in.st{min-width:0}
+table.in.st td{padding:8px 10px;font-size:14px;white-space:pre-wrap;vertical-align:top}
+table.in.st td.key{background:#f1f4f8;font-weight:700;width:30%}
+.signpad canvas{max-width:720px;margin:0 auto;border-top:1px dashed #cfd6e0}
+.consent-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#eef6ff;border-radius:10px;padding:10px 14px;margin:8px 0}
 .note{grid-column:1/-1;font-size:13px;color:var(--muted);background:#f6f8fb;border-radius:8px;padding:8px 10px}
 .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
 table.in{border-collapse:collapse;width:100%;min-width:640px}
@@ -184,6 +191,11 @@ table.in .cellin{min-height:40px;padding:6px 8px;border-radius:7px}
 .doc p{margin:6px 0;font-size:10pt}
 .doc p.r{text-align:right}
 .doc p.c{text-align:center}
+.doc p.b{font-weight:bold}
+.doc p{white-space:pre-wrap}
+.doc .sg{text-align:right;margin:8px 0;font-size:11pt}
+.doc .sg img{height:46px;vertical-align:middle;display:inline-block;margin:0 4px}
+.doc .sgblank{display:inline-block;width:120px}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff}
@@ -220,10 +232,10 @@ const ymd = () => today().replace(/-/g, '');
 
 /* ---------------- 사업(상담유형) ---------------- */
 const PROGRAMS = {
-  initial:    { name: '복지관 초기상담',   short: '초기상담', color: '#2563eb', desc: '복지관을 처음 이용하는 분', steps: ['initial'] },
+  initial:    { name: '복지관 초기상담',   short: '초기상담', color: '#2563eb', desc: '초기면접 → 권리와 의무 → 개인정보 동의', steps: ['initial', 'rights', 'privacy'] },
   cm:         { name: '사례관리 초기상담', short: '사례관리', color: '#059669', desc: '초기면접 → (필요시) 욕구조사 · 사정', steps: ['cm_intake', 'cm_needs', 'cm_assess'] },
   homehelper: { name: '홈헬퍼 지원사업',   short: '홈헬퍼',   color: '#d97706', desc: '장애인가정 홈헬퍼 신청자 상담', steps: ['homehelper'] },
-  hope:       { name: '희망온돌 지원',     short: '희망온돌', color: '#e11d48', desc: '취약계층 위기가구 신청자 초기상담', steps: ['hope'] },
+  hope:       { name: '희망온돌 지원',     short: '희망온돌', color: '#e11d48', desc: '신청서 → 개인정보 동의서', steps: ['hope', 'hope_consent'] },
 };
 const CASE_STATUS = ['진행중', '완료', '종결'];
 
@@ -538,12 +550,118 @@ const FORMS = {
     ],
   },
 };
+
+/* ---------------- 동의서 (상담 후 자필 서명) ---------------- */
+const ORG_DEFAULT = '서울시립영등포장애인복지관';
+const orgName = () => S.settings.orgName || ORG_DEFAULT;
+const fillOrg = t => String(t || '').replace(/\{ORG\}/g, orgName());
+const AGREE = ['동의함', '동의하지 않음'];
+const REFUSE_ROW = ['동의 거부 권리 및 동의 거부에 따른 불이익 내용 또는 제한사항', '귀하는 개인정보 제공 및 동의를 거부할 권리가 있으며, 위 항목 동의 거부 시 복지관의 프로그램 참여 및 관련 서비스 이용이 어려워질 수 있습니다.'];
+const signBlock = (pre = '') => [
+  { k: pre + 'date', l: '작성일', t: 'date', def: 'today', pdate: true },
+  { k: pre + 'name', l: '성명', noprint: true },
+  { k: pre + 'sign', l: '서명', t: 'sign', nameKey: pre + 'name', signLabel: '성명' },
+];
+FORMS.rights = {
+  short: '이용자의 권리와 의무', title: () => '이용자의 권리와 의무', consent: true,
+  prefill: { name: 'name' },
+  sections: [{ t: '이용자의 권리와 의무', plain: true, f: [
+    { t: 'para', center: true, l: '“{ORG}은 서비스 제공에 있어서 이용자의 권리를 준수하며, 전문서비스의 개발과 실천을 위해 노력하고 있습니다”' },
+    { t: 'sub', l: '이용자의 권리' },
+    { t: 'para', l: '1. 존엄과 평등의 권리\n인간으로서의 존엄성을 존중받으며, 종교, 인종, 성, 연령, 결혼상태, 정신, 장애, 기타 이유로 차별이나 불이익을 받지 않고 평등하게 서비스를 이용할 권리가 있습니다.' },
+    { t: 'para', l: '2. 전문서비스 요구 권리\n공인된 자격을 가진 전문인에 의하여 서비스를 제공받으며, 전문교육을 통한 최신 기술과 정보를 서비스에 반영하는 최고 수준의 서비스를 받을 권리가 있습니다.' },
+    { t: 'para', l: '3. 안전편의 권리\n이용자 안전을 최우선으로 하는 서비스 제공 및 시설물 유지를 요구할 권리가 있습니다.' },
+    { t: 'para', l: '4. 정보를 제공받을 권리\n정당하게 알아야 할 정보를 요구할 권리가 있으며 서비스 접수, 대기, 회의 참석 등 서비스 과정 전반에 관련된 서류를 확인, 열람 할 수 있습니다.' },
+    { t: 'para', l: '5. 자기결정 권리\n이용자의 자기 결정권을 최대한 행사 할 수 있도록 서비스의 범위와 내용에 대해 정확하고 충분한 정보를 요구하여 원하는 서비스를 선택하고 거부할 수 있습니다.' },
+    { t: 'para', l: '6. 운영 및 서비스 참여권리\n복지관 운영과 서비스 계획, 개입, 평가의 전과정에 참여하고, 의견을 제시할 수 있습니다.' },
+    { t: 'para', l: '7. 시정요구의 권리\n복지관 이용과정 중 불만이나 이의가 있을 경우 고객소리함, 담당, 관리자와의 대화를 통해 이의를 제기하거나 시정을 요구할 수 있으며 이로 인한 제반 불이익을 받지 않도록 제기권자를 보호합니다.' },
+    { t: 'sub', l: '이용자 의무' },
+    { t: 'para', l: '1. 서비스에 최선을 다할 의무\n이용자는 서비스 전 과정과 치료∘교육∘훈련 등을 위해 수반되는 부모교육, 상담, 행사 등에 적극적으로 참여하며 성실하고 책임감 있게 최선을 다해야 합니다.' },
+    { t: 'para', l: '2. 정보제공의 의무\n이용자는 서비스 제공에 필요한 자신의 정보를 정확하고 상세하게 제공해야 하며, 서비스 연계를 위한 국가전산망 등록 및 유관기관 간 장애정보 제공 및 활용에 동의해야 합니다.' },
+    { t: 'para', l: '3. 서비스 계획 협조의 의무\n이용자는 서비스 담당자 및 종사자를 존중하고, 이용자의 신변보호와 안전을 위해 필요한 경우 최소한의 신체적 제한을 실시하는데 동의하며, 서비스 계획에 적극적으로 협조해야 합니다.' },
+    { t: 'para', l: '4. 공공질서 준수의 의무\n이용자는 복지관 규정 및 공공질서를 준수하고 다른 이용자의 편의와 복지관 직원을 존중하여야 합니다.\n(※ 타인에게 폭력, 성범죄 등 있을 시 시설 이용 제한됩니다.)' },
+    { t: 'para', l: '5. 비용지불의 의무\n이용자는 서비스 과정에서 발생한 비용 및 이용자의 과실∘고의 및 부주의 등으로 인하여 발생한 사고 등에 대해서 책임을 지며, 일체의 비용을 지불해야 합니다.' },
+    { t: 'para', center: true, l: '위와 같이 이용자의 권리와 의무에 대해 안내받았으며, 이용자 의무를 성실히 이행할 것을 약속합니다.' },
+    { k: 'date', l: '작성일', t: 'date', def: 'today', pdate: true },
+    { k: 'name', l: '이용자(보호자) 성명', noprint: true },
+    { k: 'sign', l: '서명', t: 'sign', nameKey: 'name', signLabel: '이용자(보호자)' },
+  ]}],
+};
+FORMS.privacy = {
+  short: '개인정보 수집·이용 동의서', title: () => '개인정보 수집 · 이용 동의서', consent: true,
+  prefill: { name: 'name' },
+  sections: [{ t: '개인정보 수집 · 이용 동의', plain: true, f: [
+    { t: 'sub', l: '■ 기본 개인정보 수집·이용(개인정보보호법 제15조 제1항 제1호)' },
+    { t: 'stable', keycol: true, widths: [30, 70], rows: [
+      ['개인정보의 수집 및 이용목적', '{ORG}(이하 ‘복지관’) 프로그램 이용자 등록 및 관련 서비스, 복지정보 안내, 장애인복지관 업무 전산시스템 등 전산입력'],
+      ['수집하는 기본 개인정보 항목', '성명, 생년월일, 성별, 주소, 연락처 등'], ['개인정보의 보유 및 이용기간', '5년'], REFUSE_ROW] },
+    { k: 'a1', l: '기본 개인정보 수집 및 이용에 동의하십니까?', t: 'radio', w: 2, opts: AGREE, agree: true },
+    { t: 'sub', l: '■ 민감정보 수집·이용(개인정보보호법 제23조 제1항 제1호)' },
+    { t: 'stable', keycol: true, widths: [30, 70], rows: [
+      ['민감정보 수집 및 이용 목적', '복지관 프로그램 이용자 선정 및 관련 서비스 제공, 기타 기초재활서비스 계획 수립, 장애인복지관 업무 전산시스템 등 전산입력'],
+      ['수집하는 민감정보 항목', '질병 및 장애정보, 건강 상황, 근로형태, 자산 정도, 정부지원 여부, 개인 발달사, 사진 등'], REFUSE_ROW] },
+    { k: 'a2', l: '민감정보 수집·이용에 동의하십니까?', t: 'radio', w: 2, opts: AGREE, agree: true },
+    { t: 'sub', l: '■ 고유식별정보 수집(개인정보보호법 제24조 제1항 제1호, 장애인복지법 제2조)' },
+    { t: 'stable', keycol: true, widths: [30, 70], rows: [
+      ['고유식별정보 수집 및 이용 목적', '지역사회재활시설의 이용자는 장애인복지법 제2조의 규정에 의한 장애인이어야 하며 이에 대한 증빙으로 [장애인등록증(신분증형), 장애인복지카드(카드형), 장애인증명서]사본을 수집하여야 함.\n장애인복지관 업무 전산시스템의 등록 및 서비스참여 현황 관리'],
+      ['수집하는 고유식별정보 항목', '장애인등록증(신분증형) 사본, 장애인복지카드(카드형) 사본, 장애인증명서'], REFUSE_ROW] },
+    { k: 'a3', l: '고유식별정보 수집 및 이용에 동의하십니까?', t: 'radio', w: 2, opts: AGREE, agree: true },
+    { t: 'sub', l: '■ 개인정보 제3자 제공(개인정보보호법 제17조 제1항 제1호)' },
+    { t: 'stable', keycol: true, widths: [30, 70], rows: [
+      ['개인정보를 제공 받는 자', '공공기관 및 지원기관 (주민센터, 장애인고용공단, 사회복지공동모금회 등)'],
+      ['개인정보를 제공 받는 자의 개인정보 이용 목적', '프로그램 참여자 선정 및 관련 서비스 제공'],
+      ['정보의 제공범위', '기본 인적사항, 근로형태, 자산정도, 개인사례 현황, 사진 등'],
+      ['개인정보를 제공 받는 자의 개인정보 보유 및 이용기간', '목적 달성 시 까지'], REFUSE_ROW] },
+    { k: 'a4', l: '개인정보 제3자 제공에 동의하십니까?', t: 'radio', w: 2, opts: AGREE, agree: true },
+    { t: 'para', l: '1. 개인정보보호법에 명시된 법률상의 개인정보처리자가 준수하여야 할 개인정보보호 규정을 준수하고, 관련 법령에 의거하여 참여자의 권익보호에 최선을 다하고 있으며 허가된 이용 목적 외에는 사용하지 않습니다.\n2. 개인정보 제공자가 동의한 내용 외의 다른 목적으로 활용하지 않으며, 제공된 개인정보의 이용을 거부하고자 할 때에는 개인정보 관리책임자를 통해 열람(개인정보보호법 제35조), 정정, 삭제(개인정보보호법 제36조), 처리정지(개인정보보호법 제37조)를 요구할 수 있습니다.\n3. 또한 수집된 개인정보는 개인정보보호법 제21조에 명시함과 같이 보유기간 경과, 개인정보의 처리 목적달성 등 그 개인정보가 불필요하게 되었을 때 개인정보는 파기됩니다.\n4. 응급상황 발생 시 개인정보는 동의 없이 처리 될 수 있습니다.' },
+    { t: 'para', center: true, l: '「개인정보보호법」등 관련 법규에 의거하여 상기 본인은\n위와 같이 개인정보 수집 및 활용에 동의합니다.' },
+    ...signBlock(),
+  ]},
+  { t: '법정대리인 동의', plain: true, f: [
+    { t: 'sub', l: '■ 법정대리인 동의(※ 14세 미만 아동 또는 법적 의사결정 능력이 어려운 자의 경우)' },
+    { t: 'para', l: '신청인에 대한 개인정보 수집·이용·제공·활용에 동의합니다.' },
+    { k: 'gName', l: '법정대리인 성명' }, { k: 'gPhone', l: '법정대리인 연락처', t: 'tel' },
+    { k: 'gBirth', l: '생년월일', t: 'birth' }, { k: 'gRel', l: '신청인과의 관계' },
+    { k: 'gSign', l: '법정대리인 서명 (해당자만)', t: 'sign', nameKey: 'gName', signLabel: '법정대리인 성명', optional: true },
+  ]}],
+};
+FORMS.hope_consent = {
+  short: '희망온돌 개인정보 동의서', title: () => '【개인정보 수집‧이용 및 제3자 제공 동의서】', consent: true,
+  prefill: { name: 'name' },
+  sections: [{ t: '개인정보 수집‧이용 및 제3자 제공 동의', plain: true, f: [
+    { t: 'para', l: '{ORG}은/는 「개인정보보호법」 제15조 및 22조에 의거하여 개인정보 수집 및 이용에 관한 정보주체의 동의절차를 준수하며, 동의 후 수집된 정보는 신청 사업이외 용도로는 절대 이용·제공되지 않습니다. 제공된 개인정보는 개인정보 관리책임자를 통해 열람, 정정, 삭제 등을 요구할 수 있습니다.' },
+    { t: 'sub', l: '1. 개인정보 및 민감정보 수집‧이용내역' },
+    { t: 'stable', head: ['항목', '수집‧이용 목적', '보유기간'], widths: [38, 50, 12], rows: [
+      ['성명, 성별, 연령, 생년월일, 연락처, 주소, 가족사항, 경제상황, 주거상황 등 제반서류 상의 개인정보 및 민감정보', '사회복지공동모금회법 제20조(배분기준), 제21조(배분신청), 제23조(배분에 따른 자료요구 등)에 따라 필요한 조사 및 업무처리활용', '5년']] },
+    { k: 'c1', l: '☞ 위와 같이 개인정보를 수집·이용하는데 동의하십니까?', t: 'radio', w: 2, opts: AGREE, agree: true },
+    { t: 'para', l: '☞ 위의 민감정보를 처리하는데 동의를 거부할 권리가 있습니다.\n그러나 동의를 거부할 경우 취약계층 위기가구지원사업 신청 및 관리 등에 제한을 받을 수 있습니다.' },
+    { k: 'c2', l: '위와 같이 민감정보를 처리하는데 동의하십니까?', t: 'radio', w: 2, opts: AGREE, agree: true },
+    { t: 'sub', l: '2. 개인정보 및 민감정보 제3자 제공‧이용' },
+    { t: 'stable', head: ['제공받는 곳', '항목', '제공목적', '제공기간'], widths: [22, 30, 38, 10], rows: [
+      ['서울시사회복지관협회\n서울사회복지공동모금회\n서울시청\n사례관리기관', '성명, 성별, 연령, 생년월일, 연락처, 주소, 가족사항, 경제상황, 주거상황', '개인정보보호법 제17조 제1항 제1호에 의거 신청사업 수행 지원기관에서 사업운영을 위한 조사 및 업무처리에 활용', '5년']] },
+    { t: 'para', l: '☞ 위의 개인정보 제3자 제공‧이용에 대한 동의를 거부할 권리가 있습니다.\n그러나 동의를 거부할 경우 취약계층 위기가구지원사업 신청 및 관리 등에 제한을 받을 수 있습니다.' },
+    { k: 'c3', l: '위와 같이 개인정보 및 민감정보를 제3자에게 제공하는데 동의하십니까?', t: 'radio', w: 2, opts: AGREE, agree: true },
+  ]},
+  { t: '법정대리인 (정보주체가 만 14세 미만의 아동인 경우)', plain: true, f: [
+    { t: 'sub', l: '<정보주체가 만 14세 미만의 아동인 경우>' },
+    { t: 'para', l: '※ 개인정보보호법 제22조제5항에 따라 만14세 미만 아동의 개인정보 처리를 위하여 법정대리인의 동의를 받아야 함. 개인정보보호법 시행령 제17조에 따라 법정대리인의 동의를 받기위한 최소한의 정보(성명, 연락처)는 법정 대리인의 동의 없이 아동으로부터 수집이 가능함.' },
+    { k: 'gName', l: '법정대리인의 성명' }, { k: 'gPhone', l: '법정대리인의 연락처', t: 'tel' }, { k: 'gRel', l: '정보주체와의 관계' },
+    { k: 'gSign', l: '법정대리인 서명 (해당자만)', t: 'sign', nameKey: 'gName', signLabel: '법정대리인 성명', optional: true },
+  ]},
+  { t: '서명', plain: true, f: [
+    { t: 'para', center: true, l: '상기 본인은 위와 같이 「개인정보보호법」 등 관련 법규에 의거하여\n개인정보 수집 및 활용에 동의합니다.' },
+    ...signBlock(),
+  ]}],
+  footer: () => [{ type: 'p', cls: 'c', text: `${orgName()} 귀하` }],
+};
+
 FORMS.homehelper.footer = d => [
   { type: 'p', cls: 'c', text: fmtDate(d.applyDate) },
   { type: 'p', cls: 'r', text: `신청자 : ${d.applicant || ''}     (인)` },
 ];
 // 모든 서식 끝에 손글씨 메모칸 추가 (펜으로 쓴 그대로 그림 저장 · 비어 있으면 출력 생략)
 for (const def of Object.values(FORMS)) {
+  if (def.consent) continue;
   const memo = { t: '손글씨 메모', f: [{ k: 'handMemo', l: '손글씨 메모', t: 'sketch', optional: true, tall: true }] };
   const idx = def.sections.findIndex(s => s.internal);
   if (idx >= 0) def.sections.splice(idx, 0, memo); else def.sections.push(memo);
@@ -748,7 +866,7 @@ function stepsHtml(c) {
   return `<div class="steps">${steps.map((f, i) => {
     const r = stepRecord(c, f); const cls = r ? (r.status === '완료' ? 'done' : 'draft') : '';
     const mark = r ? (r.status === '완료' ? '✓ ' : '✎ ') : '';
-    const name = { cm_intake: '초기면접', cm_needs: '욕구조사', cm_assess: '사정' }[f] || FORMS[f].short.replace(/^.*?(신청서|면접지)$/, '$1');
+    const name = { cm_intake: '초기면접', cm_needs: '욕구조사', cm_assess: '사정', initial: '초기면접', rights: '권리·의무', privacy: '개인정보 동의', hope: '신청서', hope_consent: '동의서', homehelper: '신청서' }[f] || FORMS[f].short;
     return (i ? '<span class="arrow">›</span>' : '') + `<span class="step ${cls}">${mark}${esc(name)}</span>`;
   }).join('')}</div>`;
 }
@@ -979,6 +1097,10 @@ function fieldHtml(f, d) {
   const wcls = (f.w === 2 || ['ta', 'table', 'sketch', 'needs', 'assess'].includes(f.t)) ? 'w2' : '';
   switch (f.t) {
     case 'sub': return `<div class="sub-h">${esc(f.l)}</div>`;
+    case 'para': return `<div class="para${f.center ? ' c' : ''}">${esc(fillOrg(f.l))}</div>`;
+    case 'stable': return `<div class="fld w2"><div class="tblwrap"><table class="in st">${f.head ? `<thead><tr>${f.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${f.rows.map(r => `<tr>${r.map((c, i) => `<td class="${f.keycol && i === 0 ? 'key' : ''}">${esc(fillOrg(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+    case 'sign': return `<div class="fld w2">${lb}<div class="sketch signpad" data-sketch="${f.k}"><div class="sk-tools"><button type="button" data-skclear>다시 쓰기</button>
+        <span class="small">${esc(d[f.nameKey] ? d[f.nameKey] + ' 님, ' : '')}아래 칸에 손가락이나 펜으로 서명해 주세요</span></div><canvas width="900" height="260"></canvas></div></div>`;
     case 'note': return `<div class="note">${esc(f.l)}</div>`;
     case 'ta': return `<div class="fld w2">${lb}<textarea data-k="${f.k}" rows="${f.rows || 4}">${esc(v || '')}</textarea>${f.pullNeeds ? '<div><button type="button" class="btn sm" id="pullNeeds">욕구조사표 요약 불러오기</button></div>' : ''}</div>`;
     case 'radio': case 'checks': {
@@ -1051,14 +1173,17 @@ function renderForm(recordId) {
   cur = r;
   const def = FORMS[r.form]; const c = S.cases.get(r.caseId); const cl = S.clients.get(r.clientId) || {};
   const d = r.data;
+  const stepsP = PROGRAMS[c.program].steps; const nextStep = r.form === 'cm_intake' ? null : stepsP[stepsP.indexOf(r.form) + 1];
   $('#app').innerHTML = `
     <div class="formbar"><button class="btn" id="fBack">‹ 목록</button>
       <div class="ttl">${esc(def.short)}<small>${esc(cl.name || '')} · ${esc(PROGRAMS[c.program].name)}</small></div>
       <span class="sp" style="flex:1"></span><span class="savest" id="saveSt">저장됨</span>
       <button class="btn" id="fDone">${r.status === '완료' ? '✓ 완료됨' : '작성 완료'}</button>
-      <button class="btn" id="fPrint">출력</button><button class="btn pri" id="fDocx">파일 저장</button></div>
+      <button class="btn" id="fPrint">출력</button><button class="btn pri" id="fDocx">파일 저장</button>
+      ${nextStep ? `<button class="btn pri" id="fNext" style="background:${PROGRAMS[c.program].color};border-color:${PROGRAMS[c.program].color}">다음: ${esc(FORMS[nextStep].short)} ›</button>` : ''}</div>
     <div class="formwrap" id="fw">
       <div class="form-title">${esc(def.title(d))}</div>${def.subtitle ? `<div style="text-align:center" class="small">${esc(def.subtitle)}</div>` : ''}
+      ${def.consent ? `<div class="consent-bar"><span>상담 후 대상자에게 태블릿을 건네 내용을 확인하고 서명하도록 해 주세요.</span>${allFields(def).some(f => f.agree) ? '<button type="button" class="btn sm" id="agreeAll">모든 항목 "동의함" 표시</button>' : ''}</div>` : ''}
       ${def.sections.length > 3 ? `<div class="secnav">${def.sections.map((s, i) => `<button type="button" data-jump="${i}">${esc(s.t)}</button>`).join('')}</div>` : ''}
       ${def.sections.map((s, i) => `<fieldset class="sec" id="sec${i}"><legend>${esc(s.t)}</legend><div class="fields">${s.f.map(f => fieldHtml(f, d)).join('')}</div></fieldset>`).join('')}
       <div style="display:flex;justify-content:space-between;margin-top:24px;gap:8px;flex-wrap:wrap">
@@ -1069,6 +1194,15 @@ function renderForm(recordId) {
   $('#fBack').onclick = async () => { await flushSave(); cur = null; go({ name: 'case', caseId: r.caseId }); };
   $('#fDone').onclick = async () => { r.status = r.status === '완료' ? '작성중' : '완료'; savePending = true; await flushSave(); $('#fDone').textContent = r.status === '완료' ? '✓ 완료됨' : '작성 완료'; toast(r.status === '완료' ? '작성 완료로 표시했습니다' : '작성중으로 되돌렸습니다'); };
   $('#fPrint').onclick = async () => { await flushSave(); printRecord(r); };
+  $('#fNext') && ($('#fNext').onclick = async () => {
+    await flushSave(); cur = null;
+    let nr = stepRecord(c, nextStep); if (!nr) nr = await createRecord(c, nextStep);
+    go({ name: 'form', recordId: nr.id });
+  });
+  $('#agreeAll') && ($('#agreeAll').onclick = () => {
+    allFields(def).filter(f => f.agree).forEach(f => { d[f.k] = '동의함'; $$(`input[data-k="${f.k}"]`, fw).forEach(i => i.checked = i.value === '동의함'); });
+    scheduleSave(); toast('모든 항목을 "동의함"으로 표시했습니다');
+  });
   $('#fDocx').onclick = async () => { await flushSave(); saveDocx(r); };
   $('#fDel').onclick = async () => {
     if (!confirm(`이 서식(${def.short}) 기록을 삭제합니다. 되돌릴 수 없습니다. 삭제할까요?`)) return;
@@ -1158,8 +1292,8 @@ function setupSketch(el, d, k) {
   function dot(p) { style(); ctx.beginPath(); ctx.arc(p[0], p[1], ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); }
   function line(a, b, pr) { style(pr); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
   $$('[data-pen]', el).forEach(b => b.onclick = () => { pen = b.dataset.pen; $$('[data-pen]', el).forEach(x => x.classList.toggle('on', x === b)); });
-  $('[data-skundo]', el).onclick = () => { const u = undo.pop(); if (!u) return; load(u); setTimeout(() => { d[k] = cv.toDataURL('image/png'); scheduleSave(); }, 50); };
-  $('[data-skclear]', el).onclick = () => { if (!confirm('생태도를 모두 지울까요?')) return; undo.push(cv.toDataURL()); load(''); d[k] = ''; scheduleSave(); };
+  const ub = $('[data-skundo]', el); if (ub) ub.onclick = () => { const u = undo.pop(); if (!u) return; load(u); setTimeout(() => { d[k] = cv.toDataURL('image/png'); scheduleSave(); }, 50); };
+  $('[data-skclear]', el).onclick = () => { if (!confirm('그린 내용을 모두 지울까요?')) return; undo.push(cv.toDataURL()); load(''); d[k] = ''; scheduleSave(); };
 }
 
 /* ---------------- 출력용 문서 모델 ----------------
@@ -1180,6 +1314,7 @@ function valText(f, d) {
     default: return v || '';
   }
 }
+const dateKo = v => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v || ''); return m ? `${m[1]}년  ${+m[2]}월  ${+m[3]}일` : '        년      월      일'; };
 function buildDoc(r) {
   const def = FORMS[r.form]; const d = r.data; const blocks = [];
   blocks.push({ type: 'title', text: def.title(d) });
@@ -1189,10 +1324,26 @@ function buildDoc(r) {
     if (s.internal) continue;
     if (s.f.length === 1 && s.f[0].k === 'year') continue;
     if (s.f.every(f => f.optional && !d[f.k])) continue;
-    let rows = [{ cells: [{ t: s.t, cs: 4, cls: 't' }] }]; let half = null; let started = false;
+    if (s.plain && s.f.some(f => f.k === 'gName') && !s.f.some(f => f.k && f.k.startsWith('g') && d[f.k])) continue;
+    let rows = s.plain ? [] : [{ cells: [{ t: s.t, cs: 4, cls: 't' }] }]; let half = null; let started = false;
     const flushHalf = () => { if (half) { rows.push({ cells: [...half, { t: '', cls: 'h' }, { t: '' }] }); half = null; } };
     const closeTable = () => { flushHalf(); if (rows.length) blocks.push({ type: 'table', cols: KV, rows: rows.map(x => x.cells) }); rows = []; started = true; };
     for (const f of s.f) {
+      if (f.noprint) continue;
+      if (s.plain && f.t === 'sub') { closeTable(); blocks.push({ type: 'p', b: true, text: f.l }); continue; }
+      if (f.t === 'para') { closeTable(); blocks.push({ type: 'p', cls: f.center ? 'c' : '', b: !!f.center, text: fillOrg(f.l) }); continue; }
+      if (f.t === 'stable') {
+        closeTable(); const n = f.widths ? f.widths : Array(f.rows[0].length).fill(100 / f.rows[0].length);
+        const trows = []; if (f.head) trows.push(f.head.map(h => ({ t: h, cls: 'h' })));
+        f.rows.forEach(r => trows.push(r.map((c, i) => ({ t: fillOrg(c), cls: f.keycol && i === 0 ? 'h' : '' }))));
+        blocks.push({ type: 'table', cols: n, rows: trows }); continue;
+      }
+      if (f.agree) { closeTable(); blocks.push({ type: 'p', cls: 'r', text: `${f.l}     ${valText(f, d)}` }); continue; }
+      if (f.pdate) { closeTable(); blocks.push({ type: 'p', cls: 'c', text: dateKo(d[f.k]) }); continue; }
+      if (f.t === 'sign') {
+        if (f.optional && !d[f.k] && !d[f.nameKey]) continue;
+        closeTable(); blocks.push({ type: 'sign', label: f.signLabel || f.l, name: d[f.nameKey] || '', img: d[f.k] || '' }); continue;
+      }
       if (f.t === 'sub') { flushHalf(); rows.push({ cells: [{ t: f.l, cs: 4, cls: 'h' }] }); continue; }
       if (f.t === 'note') { flushHalf(); rows.push({ cells: [{ t: f.l, cs: 4, cls: 'sm' }] }); continue; }
       if (f.t === 'table') {
@@ -1264,7 +1415,8 @@ function assessDoc(d) {
 function docHtml(blocks) {
   return `<div class="doc">${blocks.map(b => {
     if (b.type === 'title') return `<div class="dt">${esc(b.text)}</div>`;
-    if (b.type === 'p') return `<p class="${b.cls || ''}">${esc(b.text)}</p>`;
+    if (b.type === 'p') return `<p class="${b.cls || ''}${b.b ? ' b' : ''}">${esc(b.text)}</p>`;
+    if (b.type === 'sign') return `<div class="sg">${esc(b.label)} : ${esc(b.name)} ${b.img ? `<img src="${b.img}">` : '<span class="sgblank"></span>'} (서명)</div>`;
     if (b.type === 'gap') return '<div class="gap"></div>';
     if (b.type === 'pagebreak') return '<div style="page-break-before:always"></div>';
     return `<table>${'<colgroup>' + b.cols.map(w => `<col style="width:${w}%">`).join('') + '</colgroup>'}${b.rows.map(row => `<tr>${row.map(c =>
@@ -1313,13 +1465,14 @@ function buildDocx(blocks) {
   const run = (t, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕"/>${o.b ? '<w:b/>' : ''}<w:sz w:val="${o.sz || 18}"/><w:szCs w:val="${o.sz || 18}"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
   const para = (t, o = {}) => (String(t ?? '').split('\n')).map(line =>
     `<w:p><w:pPr><w:spacing w:before="${o.before || 0}" w:after="${o.after || 0}" w:line="${o.line || 260}" w:lineRule="auto"/>${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${line ? run(line, o) : ''}</w:p>`).join('');
-  const imgXml = (dataUrl, wTw, ratio = 0.6) => {
+  const imgXml = (dataUrl, wTw, ratio = 0.6) => `<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${imgRun(dataUrl, wTw, ratio)}</w:p>`;
+  const imgRun = (dataUrl, wTw, ratio = 0.6) => {
     const bytes = unb64(dataUrl.split(',')[1]); const n = media.length + 1; media.push({ name: `word/media/img${n}.png`, data: bytes });
     const cx = Math.round(wTw * 635), cy = Math.round(cx * ratio); const id = docPrId++;
-    return `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="그림${id}"/>
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="그림${id}"/>
 <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
 <pic:nvPicPr><pic:cNvPr id="${id}" name="img${n}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
-<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   };
   const table = b => {
     const tw = b.cols.map(p => Math.round(p / 100 * PAGE_W));
@@ -1359,7 +1512,8 @@ function buildDocx(blocks) {
   let body = '';
   for (const b of blocks) {
     if (b.type === 'title') body += para(b.text, { b: 1, sz: 32, jc: 'center', after: 160 });
-    else if (b.type === 'p') body += para(b.text, { sz: 20, jc: b.cls === 'c' ? 'center' : b.cls === 'r' ? 'right' : '', before: 80, after: 40 });
+    else if (b.type === 'p') body += para(b.text, { sz: 20, b: b.b, jc: b.cls === 'c' ? 'center' : b.cls === 'r' ? 'right' : '', before: 80, after: 40 });
+    else if (b.type === 'sign') body += `<w:p><w:pPr><w:spacing w:before="120" w:after="120"/><w:jc w:val="right"/></w:pPr>${run(`${b.label} : ${b.name}  `, { sz: 22 })}${b.img ? imgRun(b.img, 2200, 260 / 900) : run('                    ', { sz: 22 })}${run('  (서명)', { sz: 22 })}</w:p>`;
     else if (b.type === 'gap') body += para('', { sz: 10 });
     else if (b.type === 'pagebreak') body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
     else body += table(b) + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>';
