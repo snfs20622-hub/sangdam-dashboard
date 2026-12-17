@@ -315,14 +315,14 @@ const ASSESS_COLS = ['현재사항', '개인적 바램 및 욕구', '자원 및 
 const FORMS = {
   initial: {
     short: '초기면접지', title: () => '초 기 면 접 지',
-    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone: 'phone', address: 'address' },
+    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone: 'phone', address: 'address', nation: 'nation' },
     sections: [
       { t: '기본정보', f: [
         { k: 'receiptNo', l: '접수번호' }, { k: 'date', l: '일시', t: 'date', def: 'today' },
         { k: 'writer', l: '작성자', def: 'counselor' },
         { k: 'place', l: '장소', t: 'radio', opts: ['가정', '내방', '전화', '지역사회기관()', '기타()'] },
         { k: 'route', l: '면접경로', t: 'radio', w: 2, opts: ['본인요청', '사례 발굴', '타 기관 의뢰()', '기타()'] },
-        { k: 'name', l: '참여자' }, { k: 'birth', l: '생년월일', t: 'birth' },
+        { k: 'name', l: '참여자' }, { k: 'birth', l: '생년월일', t: 'birth' }, { k: 'nation', l: '내·외국인', t: 'radio', opts: ['내국인', '다문화', '외국인'] },
         { k: 'gender', l: '성별', t: 'radio', opts: ['남', '여'] }, { k: 'phone', l: '전화번호', t: 'tel' },
         { k: 'address', l: '주소', w: 2 },
         { k: 'disability', l: '장애명' }, { k: 'aids', l: '장애부위 및 보조기구' },
@@ -350,11 +350,11 @@ const FORMS = {
 
   cm_intake: {
     short: '사례관리 초기면접지', title: () => '초 기 면 접 지',
-    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone1: 'phone', address: 'address' },
+    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone1: 'phone', address: 'address', nation: 'nation' },
     sections: [
       { t: '기본정보', f: [
         { k: 'receiptNo', l: '접수번호' }, { k: 'date', l: '일시', t: 'date', def: 'today' },
-        { k: 'name', l: '성명' }, { k: 'birth', l: '생년월일', t: 'birth' },
+        { k: 'name', l: '성명' }, { k: 'birth', l: '생년월일', t: 'birth' }, { k: 'nation', l: '내·외국인', t: 'radio', opts: ['내국인', '다문화', '외국인'] },
         { k: 'gender', l: '성별', t: 'radio', opts: ['남', '여'] }, { k: 'religion', l: '종교' },
         { k: 'resp1', l: '응답자 1' }, { k: 'resp1Rel', l: '응답자 1 관계' },
         { k: 'resp2', l: '응답자 2' }, { k: 'resp2Rel', l: '응답자 2 관계' },
@@ -469,11 +469,11 @@ const FORMS = {
   homehelper: {
     short: '홈헬퍼 서비스 이용 신청서',
     title: d => `${d.year || ''}년 장애인가정 홈헬퍼 지원사업 신청서`,
-    prefill: { name: 'name', birth: 'birth', address: 'address', phone: 'phone' },
+    prefill: { name: 'name', birth: 'birth', address: 'address', phone: 'phone', nation: 'nation' },
     sections: [
       { t: '사업연도', f: [{ k: 'year', l: '사업연도', def: 'year' }] },
       { t: '일반사항', f: [
-        { k: 'name', l: '성명' }, { k: 'birth', l: '생년월일', t: 'birth' },
+        { k: 'name', l: '성명' }, { k: 'birth', l: '생년월일', t: 'birth' }, { k: 'nation', l: '내·외국인', t: 'radio', opts: ['내국인', '다문화', '외국인'] },
         { k: 'address', l: '주소', w: 2 },
         { k: 'disType', l: '장애유형' }, { k: 'phone', l: '연락처', t: 'tel' },
         { k: 'dueDate', l: '출산(예정)일', t: 'date' }, { k: 'hospital', l: '출산(예정)병원' },
@@ -503,7 +503,7 @@ const FORMS = {
   hope: {
     short: '희망온돌 지원신청서',
     title: d => `${d.year || ''} 희망온돌 취약계층 위기가구 지원 신청서`,
-    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone: 'phone', address: 'address' },
+    prefill: { name: 'name', birth: 'birth', gender: 'gender', phone: 'phone', address: 'address', nation: 'nation' },
     sections: [
       { t: '사업연도 · 발굴경로', f: [
         { k: 'year', l: '사업연도', def: 'year' },
@@ -511,7 +511,7 @@ const FORMS = {
       ]},
       { t: '대상자', f: [
         { k: 'name', l: '성명' }, { k: 'gender', l: '성별', t: 'radio', opts: ['남', '여'] },
-        { k: 'birth', l: '생년월일', t: 'birth' }, { k: 'age', l: '연령', t: 'num', unit: '세(만)' },
+        { k: 'birth', l: '생년월일', t: 'birth' }, { k: 'nation', l: '내·외국인', t: 'radio', opts: ['내국인', '다문화', '외국인'] }, { k: 'age', l: '연령', t: 'num', unit: '세(만)' },
         { k: 'phone', l: '연락처', t: 'tel' }, { k: 'address', l: '주소', w: 2 },
       ]},
       { t: '가족사항 (본인포함 기재)', f: [
@@ -926,7 +926,7 @@ function renderDash() {
   list.sort((a, b) => b.updatedAt - a.updatedAt);
   const rows = list.map(c => {
     const P = prof.get(c.id);
-    const tags = [P.receiptNo && '접수 ' + P.receiptNo, P.gender, P.disability, P.aidRaw || P.aid, P.region].filter(Boolean);
+    const tags = [P.receiptNo && '접수 ' + P.receiptNo, P.gender, P.nation && P.nation !== '내국인' ? P.nation : '', P.disability, P.aidRaw || P.aid, P.region].filter(Boolean);
     return `<div class="row" data-case="${c.id}">${S.selMode ? `<input type="checkbox" class="pick" data-pick="${c.id}" ${S.sel.has(c.id) ? 'checked' : ''}>` : ''}
       <div class="who"><b>${esc(P.name || '(이름 없음)')}</b><small>${esc(P.birth || '')}${P.man !== '' ? ` (만 ${P.man}세)` : ''}</small>${tags.length ? `<div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>
       ${progBadge(c.program)} ${stepsHtml(c)}
@@ -1054,6 +1054,14 @@ function caseProfile(c) {
     const dt = detectDisability(txt); if (dt) { P.disability = dt; P.disAuto = true; }
   }
   if (cl.disability) { P.disability = cl.disability; P.disAuto = false; } // 상담 화면에서 직접 적은 값이 가장 우선
+  P.nation = '';
+  for (const r of all) if (r.data && r.data.nation) P.nation = r.data.nation;
+  if (!P.nation && cl.nation) P.nation = cl.nation;
+  if (!P.nation) {
+    const txt = all.map(r => { const d = r.data || {}; return ['crisis', 'staffOpinion', 'reason', 'complaint', 'personalHx', 'familyHx', 'memo', 'opinion1'].map(k => d[k] || '').join('\n') + (Array.isArray(d.hhType) ? d.hhType.join(' ') : (d.hhType || '')); }).join('\n');
+    if (/F-?4|외국인|국내거소|외국국적/.test(txt)) { P.nation = '외국인'; P.natAuto = true; }
+    else if (/다문화|결혼이민|국적\s*취득|귀화/.test(txt)) { P.nation = '다문화'; P.natAuto = true; }
+  }
   P.disGroup = P.disability.replace(/\s*\((중증|경증)\)$/, '');
   P.region = residence(P.address); P.gu = P.region.split(' ')[0] || ''; P.dong = P.region.split(' ')[1] || '';
   P.links = caseLinks(c);
@@ -1065,7 +1073,7 @@ function caseProfile(c) {
 
 /* ---------------- 통계 ---------------- */
 const STAT_DIMS = [
-  { k: 'gender', l: '성별' }, { k: 'ageBand', l: '연령대' }, { k: 'gu', l: '거주지 (구 · 군)' }, { k: 'dong', l: '거주지 (동)', hint: '주소에 동 이름이 있을 때만 셉니다' },
+  { k: 'gender', l: '성별' }, { k: 'nation', l: '내국인 · 다문화 · 외국인', hint: '서식에 표시가 없으면 상담 글에서 찾은 값' }, { k: 'ageBand', l: '연령대' }, { k: 'gu', l: '거주지 (구 · 군)' }, { k: 'dong', l: '거주지 (동)', hint: '주소에 동 이름이 있을 때만 셉니다' },
   { k: 'disGroup', l: '장애유형', hint: '서식에 칸이 없으면 상담 글에서 찾은 유형' }, { k: 'aid', l: '수급여부' }, { k: 'route', l: '발굴(면접)경로', hint: '초기상담 · 희망온돌 서식 기준' },
   { k: 'links', l: '연계 자원', multi: true, hint: '한 사람이 여러 곳에 연계될 수 있어 합계가 인원보다 클 수 있습니다' },
   { k: 'program', l: '사업별' }, { k: 'status', l: '진행 상태' },
@@ -1152,14 +1160,14 @@ function exportXlsx(cases, f) {
   if (!cases.length) return toast('내려받을 상담이 없습니다');
   if (!confirm(`상담 ${cases.length}건의 대상자 정보(이름 · 연락처 · 주소 포함)를 엑셀 파일로 저장합니다.\n\n이 파일은 암호화되지 않습니다. 업무용 기기에만 저장하고, 다 쓴 뒤에는 지워 주세요. 계속할까요?`)) return;
   const rows = statsRows([...cases].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)));
-  const head = ['접수번호', '성명', '성별', '생년월일', '만 나이', '나이', '연락처', '주소', '거주지', '장애유형', '수급여부', '수급(상세)', '발굴(면접)경로', '연계 자원', '사업', '진행 상태', '상담 시작일', '최근 수정일', '작성한 서식'];
+  const head = ['접수번호', '성명', '성별', '내·외국인', '생년월일', '만 나이', '나이', '연락처', '주소', '거주지', '장애유형', '수급여부', '수급(상세)', '발굴(면접)경로', '연계 자원', '사업', '진행 상태', '상담 시작일', '최근 수정일', '작성한 서식'];
   const d10 = t => t ? new Date(t).toLocaleDateString('sv-SE') : '';
-  const list = [head].concat(rows.map(({ c, P, program, status }) => [P.receiptNo, P.name, P.gender, P.birth, P.man, P.kor, P.phone, P.address, P.region, P.disability, P.aid, P.aidRaw, P.routeRaw || P.route, P.links.join(', '), program, status, d10(c.createdAt), d10(c.updatedAt),
+  const list = [head].concat(rows.map(({ c, P, program, status }) => [P.receiptNo, P.name, P.gender, P.nation, P.birth, P.man, P.kor, P.phone, P.address, P.region, P.disability, P.aid, P.aidRaw, P.routeRaw || P.route, P.links.join(', '), program, status, d10(c.createdAt), d10(c.updatedAt),
     caseRecords(c).map(r => FORMS[r.form].short + (r.status === '완료' ? '' : '(작성중)')).join(', ')]));
   const st = [['항목', '구분', '건수', '비율(%)']];
   for (const d of STAT_DIMS) { const { items, none } = tally(rows, d); for (const [k, n] of items) st.push([d.l, k, n, Math.round(n / rows.length * 1000) / 10]); if (none) st.push([d.l, '미입력', none, Math.round(none / rows.length * 1000) / 10]); }
   const blob = buildXlsx([
-    { name: '대상자 목록', rows: list, widths: [11, 10, 6, 12, 8, 6, 14, 36, 18, 16, 12, 18, 20, 26, 10, 9, 12, 12, 34] },
+    { name: '대상자 목록', rows: list, widths: [11, 10, 6, 10, 12, 8, 6, 14, 36, 18, 16, 12, 18, 20, 26, 10, 9, 12, 12, 34] },
     { name: '항목별 통계', rows: st, widths: [16, 26, 8, 9] },
   ]);
   download(blob, `상담목록_${today()}.xlsx`);
@@ -1282,6 +1290,7 @@ function newConsult(program, presetClientId) {
       <label class="fld"><span class="lb">생년월일</span><input id="nBirth" inputmode="numeric" placeholder="예) 19650312"><small class="agehint" id="nAge"></small></label>
       <div class="fld"><span class="lb">성별</span><div class="chips"><label class="chip"><input type="radio" name="nG" value="남">남</label><label class="chip"><input type="radio" name="nG" value="여">여</label></div></div>
       <label class="fld"><span class="lb">연락처</span><input id="nPhone" type="tel"></label>
+      <div class="fld"><span class="lb">내·외국인</span><div class="chips">${['내국인', '다문화', '외국인'].map(v => `<label class="chip"><input type="radio" name="nN" value="${v}">${v}</label>`).join('')}</div></div>
     </div>
     <label class="fld" style="margin-top:12px"><span class="lb">접수번호 <small>(선택)</small></span><input id="nRcpt"></label>
     <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm">한글·PDF 파일에서 불러오기<input type="file" id="nFile" accept=".hwp,.hwpx,.pdf,application/pdf" hidden></label><span class="small" id="nFileSt">이미 작성된 서식 파일이 있으면 내용을 자동으로 채웁니다</span></div>
@@ -1290,6 +1299,7 @@ function newConsult(program, presetClientId) {
       chosen = id; const cl = id && S.clients.get(id);
       $('#nName', box).value = cl ? cl.name || '' : ''; $('#nBirth', box).value = cl ? cl.birth || '' : ''; $('#nAge', box).textContent = cl ? ageOf(cl.birth) : ''; $('#nPhone', box).value = cl ? cl.phone || '' : '';
       $$('input[name=nG]', box).forEach(r => r.checked = !!cl && r.value === cl.gender);
+      $$('input[name=nN]', box).forEach(r => r.checked = !!cl && r.value === cl.nation);
       $$('#nsNew input', box).forEach(i => i.disabled = !!cl);
     };
     if (presetClientId) setChosen(presetClientId);
@@ -1329,7 +1339,8 @@ function newConsult(program, presetClientId) {
         const name = $('#nName', box).value.trim();
         if (!name) { $('#nName', box).focus(); toast('성명을 입력하세요'); return; }
         const g = $('input[name=nG]:checked', box);
-        cl = { id: uid(), kind: 'client', name, birth: normBirth($('#nBirth', box).value), gender: g ? g.value : '', phone: $('#nPhone', box).value.trim(), address: '', createdAt: Date.now(), updatedAt: Date.now() };
+        const nn = $('input[name=nN]:checked', box);
+        cl = { id: uid(), kind: 'client', name, birth: normBirth($('#nBirth', box).value), gender: g ? g.value : '', nation: nn ? nn.value : '', phone: $('#nPhone', box).value.trim(), address: '', createdAt: Date.now(), updatedAt: Date.now() };
         S.clients.set(cl.id, cl); await putItem(cl);
       }
       const now = Date.now();
@@ -1393,6 +1404,7 @@ function renderCase(caseId) {
       <div style="grid-column:1/-1"><small>주소</small>${esc(cl.address || '')}</div>
       <div><small>접수번호</small><input id="cRcpt" value="${esc(c.receiptNo || '')}" style="min-height:36px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;width:100%"></div><div><small>상담 시작</small>${fmtDT(c.createdAt)}</div>
       <div><small>장애유형 ${PF.disAuto ? '<span class="small">(글에서 찾음 · 확인 필요)</span>' : ''}</small><input id="cDis" value="${esc(cl.disability || '')}" placeholder="${esc(PF.disability || '예) 지체장애 (중증)')}" style="min-height:36px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;width:100%"></div><div><small>수급여부</small>${esc(PF.aidRaw || '-')}</div>
+      <div><small>내·외국인 ${PF.natAuto ? '<span class="small">(글에서 찾음 · 서식에서 확인)</span>' : ''}</small>${esc(PF.nation || '-')}</div>
       <div><small>발굴(면접)경로</small>${esc(PF.routeRaw || '-')}</div><div><small>거주지</small>${esc(PF.region || '-')}</div>
       <div style="grid-column:1/-1"><small>연계 자원 <span class="small">(쉼표로 구분 · 통계에 쓰입니다)</span></small><input id="cLinks" value="${esc(c.links || '')}" placeholder="예) 주민센터, 보건소, 푸드뱅크" style="min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;width:100%">
         ${PF.links.filter(x => !String(c.links || '').includes(x)).length ? `<span class="small">서식에서 찾은 연계 기관: ${esc(PF.links.filter(x => !String(c.links || '').includes(x)).join(', '))}</span>` : ''}</div></div>
