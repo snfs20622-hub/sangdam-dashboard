@@ -686,10 +686,13 @@ FORMS.homehelper.footer = d => [
   { type: 'p', cls: 'c', text: fmtDate(d.applyDate) },
   { type: 'p', cls: 'r', text: `신청자 : ${d.applicant || ''}     (인)` },
 ];
-// 모든 서식 끝에 손글씨 메모칸 추가 (펜으로 쓴 그대로 그림 저장 · 비어 있으면 출력 생략)
+// 모든 서식 끝에 메모칸 추가 (글자 메모 · 비어 있으면 출력 생략)
 for (const def of Object.values(FORMS)) {
   if (def.consent) continue;
-  const memo = { t: '손글씨 메모', f: [{ k: 'handMemo', l: '손글씨 메모', t: 'sketch', optional: true, tall: true }] };
+  const memo = { t: '메모', f: [
+    { k: 'memoText', l: '메모', t: 'ta', rows: 6, optional: true, hint: '타이핑하거나, 아이패드에서는 애플펜슬로 칸 안에 바로 쓰면 글자로 바뀝니다' },
+    // 예전에 펜으로 그린 메모가 있는 서식에서만 보이고, 출력에도 그대로 들어갑니다
+    { k: 'handMemo', l: '예전 손글씨 메모', t: 'sketch', optional: true, tall: true, legacy: true }] };
   const idx = def.sections.findIndex(s => s.internal);
   if (idx >= 0) def.sections.splice(idx, 0, memo); else def.sections.push(memo);
 }
@@ -949,12 +952,12 @@ function renderDash() {
     ${SY.cfg && SY.cfg.on && !tokenGet() ? `<div class="warnbar">⚠ 구글 드라이브 동기화가 멈춰 있습니다. 지금은 이 기기의 기록이 다른 기기로 가지 않고, 다른 기기의 기록도 들어오지 않습니다. <button class="btn sm" id="bReSync">구글 다시 연결</button></div>` : ''}
     ${needBackup ? `<div class="warnbar">⚠ ${days === null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${days}일 전입니다.`} 기록은 이 기기에만 있으니 정기적으로 백업 파일을 저장해 두세요. <button class="btn sm" id="bBackup2">지금 백업</button></div>` : ''}
     <div class="grid4">${cards}</div>
-    <div class="sec-h"><h2>상담 목록</h2><button class="btn sm" id="bStats">통계 보기</button><button class="btn sm" id="bBatch">파일 여러 개 불러오기</button><button class="btn sm ${S.selMode ? 'pri' : ''}" id="bSel">${S.selMode ? '선택 끝내기' : '골라서 삭제'}</button><button class="btn sm" id="bXlsx">엑셀로 내려받기</button>
+    <div class="sec-h"><h2>상담 목록</h2><button class="btn sm" id="bStats">통계 보기</button><button class="btn sm" id="bBatch">파일 여러 개 불러오기</button><button class="btn sm ${S.selMode ? 'pri' : ''}" id="bSel">${S.selMode ? '선택 끝내기' : '골라서 보내기 · 삭제'}</button><button class="btn sm" id="bRecv">드라이브에서 받기</button><button class="btn sm" id="bXlsx">엑셀로 내려받기</button>
       <div class="chips-f">${chip('program', 'all', '전체')}${Object.entries(PROGRAMS).map(([k, p]) => chip('program', k, p.short)).join('')}</div>
       <div class="chips-f">${chip('status', '진행중', '진행중')}${chip('status', '완료', '완료')}${chip('status', '종결', '종결')}${chip('status', 'all', '모두')}</div>
     </div>
     <div class="sec-h"><span class="lcount">${f.program === 'all' ? '전체' : esc(PROGRAMS[f.program].short)}${f.status === 'all' ? '' : ' · ' + esc(f.status)} <b>${list.length}건</b> · 대상자 <b>${new Set(list.map(c => c.clientId)).size}명</b></span><input class="search" id="q" placeholder="이름, 연락처, 접수번호, 장애유형, 수급 검색" value="${esc(f.q)}"></div>
-    ${S.selMode ? `<div class="selbar"><b id="selN">${S.sel.size}건 선택</b><button class="btn sm" id="selAll">보이는 목록 모두 선택</button><button class="btn sm" id="selNone">선택 해제</button><span class="sp" style="flex:1"></span><button class="btn sm danger" id="selDel">선택한 상담 삭제</button></div>` : ''}
+    ${S.selMode ? `<div class="selbar"><b id="selN">${S.sel.size}건 선택</b><button class="btn sm" id="selAll">보이는 목록 모두 선택</button><button class="btn sm" id="selNone">선택 해제</button><span class="sp" style="flex:1"></span><button class="btn sm pri" id="selSend">선택한 상담 드라이브로 보내기</button><button class="btn sm" id="selMail">선택한 상담 메일로 보내기</button><button class="btn sm danger" id="selDel">선택한 상담 삭제</button></div>` : ''}
     <div class="list">${rows || `<div class="empty">${cases.length ? '조건에 맞는 상담이 없습니다.' : '위의 [＋ 새 상담]으로 첫 상담을 시작하세요.'}</div>`}</div>`;
   $$('[data-new]').forEach(b => b.onclick = () => newConsult(b.dataset.new));
   $$('[data-f]').forEach(b => b.onclick = () => { S.filter[b.dataset.f] = b.dataset.v; renderDash(); });
@@ -969,7 +972,10 @@ function renderDash() {
     $('#selAll').onclick = () => { list.forEach(c => S.sel.add(c.id)); renderDash(); };
     $('#selNone').onclick = () => { S.sel = new Set(); renderDash(); };
     $('#selDel').onclick = () => deleteCases([...S.sel].map(id => S.cases.get(id)).filter(Boolean));
+    $('#selSend').onclick = () => sendCases([...S.sel]);
+    $('#selMail').onclick = () => mailCases([...S.sel]);
   }
+  $('#bRecv').onclick = () => receiveCases();
   const qi = $('#q'); qi.oninput = () => { S.filter.q = qi.value; const pos = qi.selectionStart; renderDash(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
   $('#bLock').onclick = () => lock();
   $('#bSync') && ($('#bSync').onclick = () => (SY.status.includes('필요') && !SY.status.includes('다시')) ? openSettings('sync') : syncNow(true));
@@ -1493,6 +1499,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 function fieldHtml(f, d) {
   const lb = f.l ? `<span class="lb">${esc(f.l)}${f.hint ? ` <small>· ${esc(f.hint)}</small>` : ''}</span>` : '';
   const v = d[f.k];
+  if (f.legacy && !v) return '';
   const wcls = (f.w === 2 || ['ta', 'table', 'sketch', 'needs', 'assess'].includes(f.t)) ? 'w2' : '';
   switch (f.t) {
     case 'sub': return `<div class="sub-h">${esc(f.l)}</div>`;
@@ -2000,6 +2007,8 @@ function openSettings(tab = 'basic') {
              : `<button class="btn pri" id="sSyncOn">구글 드라이브 연결</button><button class="btn" id="sAcct">다른 구글 계정으로 연결</button>`}
       </div>
       <p class="small" style="margin-top:10px">계정이나 위치를 바꾸면 이 기기의 기록이 새 위치로 올라가고, 새 위치에 이미 다른 기기 기록이 있으면 합쳐집니다. 예전 위치의 파일은 지워지지 않습니다. <b>PC와 태블릿 모두</b> 같은 계정·위치로 바꿔 주세요.</p>
+      <div class="sub-h" style="margin-top:14px">메일로 보내기</div>
+      <label class="fld w2"><span class="lb">기본 받는 메일 주소 <small>(목록에서 [선택한 상담 메일로 보내기]에 사용 · 기관 메일 권장)</small></span><input id="sMail" type="email" inputmode="email" value="${esc(S.settings.mailTo || '')}" placeholder="예: 기관 업무용 메일"></label>
       <details style="margin-top:8px"><summary class="small">고급: 구글 클라이언트 ID</summary>
         <label class="fld" style="margin-top:6px"><input id="sCid" value="${esc(clientId())}" placeholder="....apps.googleusercontent.com"></label></details>
     </div>
@@ -2025,6 +2034,7 @@ function openSettings(tab = 'basic') {
     $('#sSyncOff', box) && ($('#sSyncOff', box).onclick = async () => { if (!confirm('이 기기의 자동 동기화를 끕니다. 기록은 이 기기와 드라이브에 그대로 남습니다.')) return; await syncDisconnect(); closeModal(); render(); toast('연결을 해제했습니다'); });
     $('#sOk', box).onclick = async () => {
       await saveCid();
+      S.settings.mailTo = $('#sMail', box).value.trim();
       S.settings.orgName = $('#sOrg', box).value.trim(); S.settings.counselor = $('#sCoun', box).value.trim();
       S.settings.autoLockMin = Math.max(1, Math.min(120, parseInt($('#sLock', box).value, 10) || 10));
       const p1 = $('#sPw1', box), p2 = $('#sPw2', box);
@@ -2827,8 +2837,210 @@ async function syncDisconnect() {
   await syncSaveCfg(); try { await tx('meta', 'readwrite', st => { st.delete('syncKey'); }); } catch {}
   sessionStorage.removeItem('sd_tok'); setSyncStatus('');
 }
+
+/* =========================================================
+   골라서 보내기 / 드라이브에서 받기
+   - 목록에서 체크한 상담(대상자 · 상담 · 서식)을 이 기기 비밀번호로 암호화한 파일 하나로 만들어
+     구글 드라이브 '상담기록 보내기' 폴더에 올립니다. 받는 기기는 그 파일을 합치고 드라이브 휴지통으로 옮깁니다.
+   - 자동 동기화를 켜지 않아도 됩니다.
+   ========================================================= */
+const XFER_FOLDER = '상담기록 보내기';
+const XF = { keys: new Map() }; // 받은 파일의 비밀번호 키(이번 화면에서만 기억)
+async function xferMeta() { return (await metaGet('xfer')) || { k: 'xfer' }; }
+async function xferFolderId(create) {
+  const q = encodeURIComponent(`name='${qEsc(XFER_FOLDER)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const j = await (await gapi('GET', `https://www.googleapis.com/drive/v3/files?spaces=drive&q=${q}&fields=files(id)`)).json();
+  if (j.files && j.files[0]) return j.files[0].id;
+  if (!create) return null;
+  const c = await gapi('POST', 'https://www.googleapis.com/drive/v3/files?fields=id', JSON.stringify({ name: XFER_FOLDER, mimeType: 'application/vnd.google-apps.folder' }), 'application/json');
+  return (await c.json()).id;
+}
+async function xferSignIn(what, ids) {
+  sessionStorage.setItem('sd_xfer', JSON.stringify({ what, ids: ids || [] }));
+  const m = await xferMeta();
+  if (m.email && !(SY.cfg && SY.cfg.email)) { SY.cfg = SY.cfg || {}; SY.cfg.email = m.email; }
+  googleSignIn(false, { select: !m.email && !(SY.cfg && SY.cfg.email) });
+}
+// 잠금 해제 직후: 구글 로그인에서 돌아왔으면 하던 일을 이어서 함
+async function xferResume() {
+  const raw = sessionStorage.getItem('sd_xfer'); if (!raw) return false;
+  sessionStorage.removeItem('sd_xfer');
+  let p; try { p = JSON.parse(raw); } catch { return false; }
+  if (!tokenGet()) { xferFailed(p.what, p.ids, '구글 로그인이 끝나지 않았습니다.'); return true; }
+  const email = await driveEmail(); if (email) { const m = await xferMeta(); m.email = email; await metaPut(m); }
+  if (p.what === 'send') await sendCases(p.ids); else await receiveCases();
+  return true;
+}
+async function makePack(caseIds) {
+  await flushSave();
+  const objs = new Map();
+  for (const id of caseIds) {
+    const c = S.cases.get(id); if (!c) continue;
+    objs.set(c.id, c);
+    const cl = S.clients.get(c.clientId); if (cl) objs.set(cl.id, cl);
+    for (const r of caseRecords(c)) objs.set(r.id, r);
+  }
+  const auth = await metaGet('auth');
+  const items = []; for (const o of objs.values()) items.push({ id: o.id, ...(await encObj(S.key, o)) });
+  const names = caseIds.map(id => S.cases.get(id)).filter(Boolean).map(c => (S.clients.get(c.clientId) || {}).name || '').filter(Boolean);
+  return { app: 'sangdam-dashboard', v: 1, kind: 'transfer', createdAt: new Date().toISOString(), count: caseIds.length,
+    salt: auth.salt, iter: auth.iter, verifier: auth.verifier, items, _names: names };
+}
+const packName = n => { const d = new Date(); const p = x => String(x).padStart(2, '0'); return `상담보내기_${ymd()}_${p(d.getHours())}${p(d.getMinutes())}_${n}건.sdbak`; };
+async function sendCases(ids) {
+  ids = (ids || []).filter(id => S.cases.has(id));
+  if (!ids.length) return toast('보낼 상담을 체크하세요');
+  if (!navigator.onLine) return xferFailed('send', ids, '인터넷에 연결되어 있지 않습니다.');
+  if (!tokenGet()) {
+    const m = await xferMeta();
+    modal(`<h2>상담 ${ids.length}건 드라이브로 보내기</h2>
+      <p>구글 로그인 화면으로 잠시 이동했다가 돌아오면 바로 보냅니다.${m.email ? ` 지난번 계정: <b>${esc(m.email)}</b>` : ''}</p>
+      <p class="small">PC에서도 <b>같은 구글 계정</b>으로 [드라이브에서 받기]를 누르면 됩니다. 기록은 이 기기 비밀번호로 암호화된 채 올라갑니다.</p>
+      <div class="acts"><button class="btn" id="xX">취소</button><button class="btn" id="xAlt">다른 방법(AirDrop · 메일)</button><button class="btn pri" id="xGo">구글 로그인하고 보내기</button></div>`, box => {
+      $('#xX', box).onclick = closeModal;
+      $('#xAlt', box).onclick = () => { closeModal(); shareFallback(ids); };
+      $('#xGo', box).onclick = () => xferSignIn('send', ids);
+    });
+    return;
+  }
+  toast('드라이브로 보내는 중…');
+  try {
+    const pack = await makePack(ids); const names = pack._names; delete pack._names;
+    const folder = await xferFolderId(true);
+    const bnd = 'sd' + Date.now(); const name = packName(ids.length);
+    const mp = `--${bnd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folder], appProperties: { sd: 'transfer' } })}\r\n--${bnd}\r\nContent-Type: application/octet-stream\r\n\r\n${JSON.stringify(pack)}\r\n--${bnd}--`;
+    await gapi('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', mp, 'multipart/related; boundary=' + bnd);
+    const m = await xferMeta();
+    S.sel = new Set(); S.selMode = false; renderDash();
+    modal(`<h2>✓ ${ids.length}건을 보냈습니다</h2>
+      <p>${names.length ? esc(names.slice(0, 8).join(', ')) + (names.length > 8 ? ` 외 ${names.length - 8}명` : '') : ''}</p>
+      <p>PC에서 대시보드를 열고 <b>[드라이브에서 받기]</b>를 누르세요.${m.email ? ` 구글 계정은 <b>${esc(m.email)}</b>로 같아야 합니다.` : ''}</p>
+      <p class="small">PC에서 받을 때 <b>이 기기(보낸 기기)의 잠금 비밀번호</b>를 한 번 묻습니다.</p>
+      <div class="acts"><button class="btn pri" id="xOk">확인</button></div>`, box => { $('#xOk', box).onclick = closeModal; });
+  } catch (e) {
+    if (e && e.auth) return xferSignIn('send', ids);
+    xferFailed('send', ids, '드라이브에 올리지 못했습니다.');
+  }
+}
+function xferFailed(what, ids, why) {
+  if (what !== 'send') { modal(`<h2>드라이브에서 받지 못했습니다</h2><p>${esc(why)}</p><p class="small">다시 해 보시고, 계속 안 되면 이 화면을 캡처해 주세요.</p><div class="acts"><button class="btn" id="xX">닫기</button><button class="btn pri" id="xRe">다시 시도</button></div>`, box => { $('#xX', box).onclick = closeModal; $('#xRe', box).onclick = () => { closeModal(); receiveCases(); }; }); return; }
+  modal(`<h2>드라이브로 보내지 못했습니다</h2><p>${esc(why)}</p>
+    <p>구글 연결 없이 <b>AirDrop이나 메일</b>로 PC에 보낼 수도 있습니다. PC에서는 받은 파일을 [백업] › [백업 파일 불러오기]로 넣으면 됩니다.</p>
+    <div class="acts"><button class="btn" id="xX">닫기</button><button class="btn" id="xRe">구글로 다시 시도</button><button class="btn pri" id="xAlt">AirDrop · 메일로 보내기</button></div>`, box => {
+    $('#xX', box).onclick = closeModal;
+    $('#xRe', box).onclick = () => xferSignIn('send', ids);
+    $('#xAlt', box).onclick = () => { closeModal(); shareFallback(ids); };
+  });
+}
+// 구글 없이: 아이패드 공유 시트(AirDrop · 메일 · 파일에 저장)로 암호화 파일 보내기
+async function shareFallback(ids) {
+  const pack = await makePack(ids); delete pack._names;
+  const name = packName(ids.length);
+  const file = new File([JSON.stringify(pack)], name, { type: 'application/octet-stream' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); toast('보냈습니다. PC에서 [백업] › [백업 파일 불러오기]로 넣으세요'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  download(file, name); toast('파일을 저장했습니다. PC로 옮긴 뒤 [백업] › [백업 파일 불러오기]로 넣으세요');
+}
+
+// 메일로 보내기: 웹페이지는 메일을 직접 보낼 수 없어, 암호화 파일을 붙인 공유 시트(메일 앱)를 엽니다.
+// 받는 주소는 설정에 등록한 주소를 복사해 두어 붙여넣기만 하면 됩니다.
+async function mailCases(ids) {
+  ids = (ids || []).filter(id => S.cases.has(id));
+  if (!ids.length) return toast('보낼 상담을 체크하세요');
+  const to = (S.settings.mailTo || '').trim();
+  if (!to) { toast('먼저 설정 › 저장 위치 · 동기화에서 기본 받는 메일 주소를 넣어 주세요'); return openSettings('sync'); }
+  const pack = await makePack(ids); delete pack._names;
+  const name = packName(ids.length);
+  const file = new File([JSON.stringify(pack)], name, { type: 'application/octet-stream' });
+  const body = `상담 대시보드 기록 ${ids.length}건 (암호화 파일)\nPC 대시보드에서 [백업] › [백업 파일 불러오기]로 이 첨부 파일을 넣으세요.`;
+  try { await navigator.clipboard.writeText(to); } catch {}
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      toast(`받는 주소(${to})를 복사했습니다. 메일 앱에서 받는 사람 칸에 붙여넣으세요`);
+      await navigator.share({ files: [file], title: name, text: body });
+      S.sel = new Set(); S.selMode = false; renderDash(); return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  // 공유 시트가 없는 기기(PC 등): 파일 저장 후 메일 쓰기 창 열기 → 저장된 파일을 첨부
+  download(file, name);
+  await new Promise(r => setTimeout(r, 1200));
+  location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(name.replace(/\.sdbak$/, ''))}&body=${encodeURIComponent(body + '\n(방금 저장된 파일을 첨부해 주세요)')}`;
+}
+
+async function receiveCases() {
+  if (!navigator.onLine) return xferFailed('recv', [], '인터넷에 연결되어 있지 않습니다.');
+  if (!tokenGet()) {
+    const m = await xferMeta();
+    modal(`<h2>드라이브에서 받기</h2><p>구글 로그인 화면으로 잠시 이동했다가 돌아오면 보낸 상담 목록이 나옵니다.${m.email ? ` 지난번 계정: <b>${esc(m.email)}</b>` : ''}</p>
+      <p class="small">아이패드에서 보낼 때와 <b>같은 구글 계정</b>을 고르세요.</p>
+      <div class="acts"><button class="btn" id="xX">취소</button><button class="btn pri" id="xGo">구글 로그인하고 받기</button></div>`, box => {
+      $('#xX', box).onclick = closeModal; $('#xGo', box).onclick = () => xferSignIn('recv');
+    });
+    return;
+  }
+  let files = [];
+  try {
+    const folder = await xferFolderId(false);
+    if (folder) {
+      const q = encodeURIComponent(`'${folder}' in parents and trashed=false`);
+      const j = await (await gapi('GET', `https://www.googleapis.com/drive/v3/files?spaces=drive&q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime desc&pageSize=100`)).json();
+      files = j.files || [];
+    }
+  } catch (e) { if (e && e.auth) return xferSignIn('recv'); return xferFailed('recv', [], '드라이브 목록을 읽지 못했습니다.'); }
+  const m = await xferMeta();
+  if (!files.length) {
+    modal(`<h2>받을 상담이 없습니다</h2><p>드라이브의 '${XFER_FOLDER}' 폴더가 비어 있습니다.${m.email ? ` (계정: ${esc(m.email)})` : ''}</p>
+      <p class="small">아이패드에서 [골라서 보내기 · 삭제] › 상담 체크 › [선택한 상담 드라이브로 보내기]를 먼저 해 주세요. 두 기기가 같은 구글 계정이어야 합니다.</p>
+      <div class="acts"><button class="btn" id="xAcc">다른 구글 계정으로</button><button class="btn pri" id="xX">닫기</button></div>`, box => {
+      $('#xX', box).onclick = closeModal;
+      $('#xAcc', box).onclick = async () => { const mm = await xferMeta(); delete mm.email; await metaPut(mm); if (SY.cfg && !SY.cfg.on) SY.cfg.email = ''; sessionStorage.removeItem('sd_tok'); sessionStorage.setItem('sd_xfer', JSON.stringify({ what: 'recv', ids: [] })); googleSignIn(false, { select: true }); };
+    });
+    return;
+  }
+  const fmtC = t => { try { return fmtDT(new Date(t).getTime()); } catch { return t; } };
+  modal(`<h2>드라이브에서 받기</h2><p>보낸 파일 ${files.length}개가 있습니다.${m.email ? ` (계정: ${esc(m.email)})` : ''}</p>
+    <div class="list" style="max-height:32vh;overflow:auto;padding:6px 12px">${files.map(f => `<label class="small" style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="checkbox" data-xf="${esc(f.id)}" checked> ${esc(f.name.replace(/\.sdbak$/, ''))} <span style="color:var(--ink3)">${esc(fmtC(f.createdTime))}</span></label>`).join('')}</div>
+    <div class="fld"><span class="lb">보낸 기기(아이패드)의 잠금 비밀번호</span><input id="xPw" type="password" autocomplete="off"></div>
+    <div class="err small" id="xErr" style="color:var(--rose)"></div>
+    <p class="small">같은 기록은 더 최근에 고친 쪽으로 합쳐집니다. 받은 파일은 드라이브 휴지통으로 옮깁니다.</p>
+    <div class="acts"><button class="btn" id="xX">닫기</button><button class="btn pri" id="xGo">받아서 합치기</button></div>`, box => {
+    $('#xX', box).onclick = closeModal;
+    $('#xPw', box).addEventListener('keydown', e => { if (e.key === 'Enter') $('#xGo', box).click(); });
+    $('#xGo', box).onclick = async () => {
+      const err = $('#xErr', box); const pw = $('#xPw', box).value;
+      const ids = $$('[data-xf]', box).filter(c => c.checked).map(c => c.dataset.xf);
+      if (!ids.length) { err.textContent = '받을 파일을 체크하세요.'; return; }
+      err.textContent = '받는 중…'; $('#xGo', box).disabled = true;
+      let tot = { added: 0, updated: 0, removed: 0 }, ok = 0, bad = 0;
+      for (const id of ids) {
+        try {
+          const j = await (await gapi('GET', `https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).text().then(t => JSON.parse(t));
+          let key = XF.keys.get(j.salt);
+          if (!key) {
+            try { await decObj(S.key, j.verifier); key = S.key; }
+            catch { if (!pw) throw Object.assign(new Error('pw'), { pw: true }); key = await deriveKey(pw, j.salt, j.iter); await decObj(key, j.verifier).catch(() => { throw Object.assign(new Error('pw'), { pw: true }); }); }
+            XF.keys.set(j.salt, key);
+          }
+          const objs = []; for (const it of j.items) { try { objs.push(await decObj(key, it)); } catch {} }
+          const r = await mergeObjs(objs); tot.added += r.added; tot.updated += r.updated; tot.removed += r.removed; ok++;
+          try { await gapi('PATCH', `https://www.googleapis.com/drive/v3/files/${id}`, JSON.stringify({ trashed: true }), 'application/json'); } catch {}
+        } catch (e) {
+          if (e && e.auth) { closeModal(); return xferSignIn('recv'); }
+          if (e && e.pw) { err.textContent = '비밀번호가 맞지 않습니다. 아이패드에서 쓰는 잠금 비밀번호를 넣어 주세요.'; $('#xGo', box).disabled = false; if (ok) render(); return; }
+          bad++;
+        }
+      }
+      closeModal(); syncSoon(); render();
+      toast(`받기 완료: 새 기록 ${tot.added}건, 갱신 ${tot.updated}건${bad ? `, 읽지 못한 파일 ${bad}개` : ''}`);
+    };
+    setTimeout(() => $('#xPw', box) && $('#xPw', box).focus(), 50);
+  });
+}
+
 async function syncAfterUnlock() {
   await syncLoadCfg();
+  if (await xferResume()) return;
   const sk = await metaGet('syncKey'); SY.key = sk ? sk.key : null;
   if (sessionStorage.getItem('sd_setup') && tokenGet()) { sessionStorage.removeItem('sd_setup'); try { await syncSetupAfterAuth(); } catch { toast('동기화 연결에 실패했습니다'); } return; }
   sessionStorage.removeItem('sd_setup');
