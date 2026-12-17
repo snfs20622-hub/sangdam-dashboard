@@ -54,9 +54,24 @@ button{cursor:pointer}
 .row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);cursor:pointer}
 .row:last-child{border-bottom:0}
 .row:active{background:#f0f3f8}
-.row .who{min-width:150px}
+.row .who{min-width:230px;max-width:320px}
 .row .who b{font-size:17px}
 .row .who small{display:block;color:var(--muted);font-size:13px}
+.row .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.row .tags span{font-size:12px;border-radius:6px;padding:1px 7px;background:#eef2f7;color:var(--sub);white-space:nowrap}
+.stats-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.stile{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.stile small{display:block;color:var(--sub);font-size:13px}.stile b{font-size:30px;font-variant-numeric:tabular-nums}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.scard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.scard h3{margin:0 0 2px;font-size:16px}.scard .small{margin:0 0 10px}
+.bars{display:grid;grid-template-columns:minmax(90px,max-content) 1fr auto;gap:2px 10px;align-items:center}
+.bars .bl{font-size:14px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.bars .bt{height:22px;position:relative;border-radius:4px;cursor:default}
+.bars .bt:hover{background:#f2f5f9}
+.bars .bf{position:absolute;left:0;top:3px;bottom:3px;background:#257de0;border-radius:0 4px 4px 0;min-width:2px}
+.bars .bv{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.bars .bv b{color:var(--text)}
 .row .meta{margin-left:auto;text-align:right;color:var(--muted);font-size:13px;white-space:nowrap}
 .badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;color:#fff;background:var(--c);white-space:nowrap}
 .status{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;border:1px solid}
@@ -853,6 +868,7 @@ function render() {
   if (v.name === 'dash') renderDash();
   else if (v.name === 'case') renderCase(v.caseId);
   else if (v.name === 'form') renderForm(v.recordId);
+  else if (v.name === 'stats') renderStats();
   window.scrollTo(0, v.scroll || 0);
 }
 function go(view) { S.view = view; render(); }
@@ -900,12 +916,14 @@ function renderDash() {
   const f = S.filter;
   const q = f.q.trim();
   let list = cases.filter(c => (f.program === 'all' || c.program === f.program) && (f.status === 'all' || c.status === f.status));
-  if (q) list = list.filter(c => { const cl = S.clients.get(c.clientId) || {}; return (cl.name || '').includes(q) || (cl.phone || '').includes(q) || (c.receiptNo || '').includes(q); });
+  const prof = new Map(list.map(c => [c.id, caseProfile(c)]));
+  if (q) list = list.filter(c => { const P = prof.get(c.id); return [P.name, P.phone, P.receiptNo, P.birth, P.disability, P.aidRaw, P.address].some(v => String(v || '').includes(q)); });
   list.sort((a, b) => b.updatedAt - a.updatedAt);
   const rows = list.map(c => {
-    const cl = S.clients.get(c.clientId) || {};
+    const P = prof.get(c.id);
+    const tags = [P.receiptNo && '접수 ' + P.receiptNo, P.gender, P.disability, P.aidRaw || P.aid, P.region].filter(Boolean);
     return `<div class="row" data-case="${c.id}">
-      <div class="who"><b>${esc(cl.name || '(이름 없음)')}</b><small>${esc(cl.birth || '')} ${esc(ageOf(cl.birth))}${c.receiptNo ? ' · ' + esc(c.receiptNo) : ''}</small></div>
+      <div class="who"><b>${esc(P.name || '(이름 없음)')}</b><small>${esc(P.birth || '')}${P.man !== '' ? ` (만 ${P.man}세)` : ''}</small>${tags.length ? `<div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>
       ${progBadge(c.program)} ${stepsHtml(c)}
       <div class="meta">${statusTag(c.status)}<br>${fmtDT(c.updatedAt)}</div></div>`;
   }).join('');
@@ -917,11 +935,11 @@ function renderDash() {
       <button class="btn" id="bBackup">백업</button><button class="btn" id="bSet">설정</button><button class="btn pri" id="bLock" title="${S.remembered ? '잠그면 다음에 비밀번호를 다시 입력해야 합니다' : ''}">잠금</button></div>
     ${needBackup ? `<div class="warnbar">⚠ ${days === null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${days}일 전입니다.`} 기록은 이 기기에만 있으니 정기적으로 백업 파일을 저장해 두세요. <button class="btn sm" id="bBackup2">지금 백업</button></div>` : ''}
     <div class="grid4">${cards}</div>
-    <div class="sec-h"><h2>상담 목록</h2>
+    <div class="sec-h"><h2>상담 목록</h2><button class="btn sm" id="bStats">통계 보기</button><button class="btn sm" id="bXlsx">엑셀로 내려받기</button>
       <div class="chips-f">${chip('program', 'all', '전체')}${Object.entries(PROGRAMS).map(([k, p]) => chip('program', k, p.short)).join('')}</div>
       <div class="chips-f">${chip('status', '진행중', '진행중')}${chip('status', '완료', '완료')}${chip('status', '종결', '종결')}${chip('status', 'all', '모두')}</div>
     </div>
-    <div class="sec-h"><input class="search" id="q" placeholder="이름, 연락처, 접수번호 검색" value="${esc(f.q)}"></div>
+    <div class="sec-h"><input class="search" id="q" placeholder="이름, 연락처, 접수번호, 장애유형, 수급 검색" value="${esc(f.q)}"></div>
     <div class="list">${rows || `<div class="empty">${cases.length ? '조건에 맞는 상담이 없습니다.' : '위의 [＋ 새 상담]으로 첫 상담을 시작하세요.'}</div>`}</div>`;
   $$('[data-new]').forEach(b => b.onclick = () => newConsult(b.dataset.new));
   $$('[data-f]').forEach(b => b.onclick = () => { S.filter[b.dataset.f] = b.dataset.v; renderDash(); });
@@ -931,7 +949,173 @@ function renderDash() {
   $('#bSync') && ($('#bSync').onclick = () => (SY.status.includes('필요') && !SY.status.includes('다시')) ? openSettings('sync') : syncNow(true));
   $('#bSet').onclick = () => openSettings();
   $('#bBackup').onclick = openBackup;
+  $('#bStats').onclick = () => go({ name: 'stats' });
+  $('#bXlsx').onclick = () => exportXlsx(list);
   $('#bBackup2') && ($('#bBackup2').onclick = doBackup);
+}
+
+
+/* ---------------- 대상자 요약 (목록 · 통계 · 엑셀) ---------------- */
+const DIS_TYPES = ['지체', '뇌병변', '시각', '청각', '언어', '지적', '자폐성', '정신', '신장', '심장', '호흡기', '간', '안면', '장루', '요루', '뇌전증'];
+function normDisability(v) {
+  v = String(v || '').trim(); if (!v || v === '무') return '';
+  const hit = DIS_TYPES.filter(t => v.includes(t));
+  if (hit.includes('장루') || hit.includes('요루')) return '장루·요루장애';
+  if (hit.length) return hit.slice(0, 2).map(t => t + '장애').join(', ');
+  return v.length > 12 ? v.slice(0, 12) + '…' : v;
+}
+function normAid(v) {
+  v = String(v || '').replace(/\s/g, ''); if (!v) return '';
+  if (/조건부/.test(v)) return '조건부수급';
+  if (/^일반수급|^수급/.test(v)) return v.startsWith('수급') ? '수급' : '일반수급';
+  if (/차상위본인부담/.test(v)) return '차상위(본인부담경감)';
+  if (/차상위/.test(v)) return '차상위';
+  if (/중위소득/.test(v)) return '중위소득 120% 이하';
+  if (/저소득/.test(v)) return '저소득';
+  if (/^일반$/.test(v)) return '일반';
+  return '기타';
+}
+function residence(addr) {
+  const t = String(addr || '').split(/[\s,]+/);
+  const gu = t.find(x => /^[가-힣]{1,6}[구군]$/.test(x)) || t.find(x => /^[가-힣]{1,6}시$/.test(x) && !/특별시|광역시/.test(x)) || '';
+  const dong = t.find(x => /^[가-힣0-9]{1,8}[동읍면]$/.test(x) && !/[0-9]+동$/.test(x)) || '';
+  return [gu, dong].filter(Boolean).join(' ');
+}
+function withExtra(d, k) { const v = d[k]; if (!v) return ''; const ex = d[`${k}__${v}`]; return ex ? `${v}(${ex})` : v; }
+function routeGroup(d, form) {
+  if (form === 'initial' || form === 'hope') {
+    const v = String(d.route || '').replace(/\(\)$/, '').replace(/\s+/g, ''); if (!v) return '';
+    return { 사례발굴: '사례 발굴', 타기관의뢰: '타기관 의뢰', 지역주민의뢰: '지역주민 의뢰', 기존이용자: '기존 이용자', 복지관발굴: '복지관 발굴' }[v] || v;
+  }
+  return '';
+}
+function caseLinks(c) {
+  const set = new Set(String(c.links || '').split(/[,·\n]/).map(x => x.trim()).filter(Boolean));
+  for (const r of caseRecords(c)) {
+    const d = r.data || {};
+    if (d.regType === '서비스연계()' || d.regType === '서비스연계') { const ex = d['regType__서비스연계()'] || d['regType__서비스연계']; if (ex) String(ex).split(/[,·]/).forEach(x => x.trim() && set.add(x.trim())); }
+    for (const k of ['svcOther', 'svcIn']) if (Array.isArray(d[k])) d[k].forEach(row => row && row[0] && String(row[0]).trim() && set.add(String(row[0]).trim()));
+  }
+  return [...set];
+}
+function caseProfile(c) {
+  const cl = S.clients.get(c.clientId) || {};
+  // 같은 대상자의 모든 서식을 오래된 순으로 훑어 최신 값이 남게 함. 이 상담의 서식은 마지막에 덮어씀
+  const all = [...S.records.values()].filter(r => { const cc = S.cases.get(r.caseId); return cc && cc.clientId === c.clientId; })
+    .sort((a, b) => (a.caseId === c.id) - (b.caseId === c.id) || (a.updatedAt || 0) - (b.updatedAt || 0));
+  const P = { name: cl.name || '', birth: cl.birth || '', gender: cl.gender || '', phone: cl.phone || '', address: cl.address || '', receiptNo: c.receiptNo || '', disability: '', aid: '', aidRaw: '', route: '', routeRaw: '' };
+  for (const r of all) {
+    const d = r.data || {}; const mine = r.caseId === c.id;
+    if (d.disability) P.disability = normDisability(d.disability);
+    if (d.disType) P.disability = normDisability(d.disType);
+    if (d.disReg === '유()' || d.disReg === '유') { const ex = d['disReg__유()'] || d['disReg__유']; P.disability = normDisability(ex) || P.disability || '등록(유형 미기재)'; }
+    for (const k of ['protection', 'publicAid', 'security']) if (d[k]) { P.aidRaw = withExtra(d, k).replace(/\(\)$/, ''); P.aid = normAid(d[k] === '기타()' ? d[k + '__기타()'] || '기타' : d[k]); }
+    if (!P.gender && d.gender) P.gender = d.gender;
+    if (!P.birth && d.birth) P.birth = d.birth;
+    if (!P.address && d.address) P.address = d.address;
+    if (mine) {
+      if (!P.receiptNo && d.receiptNo) P.receiptNo = d.receiptNo;
+      const rg = routeGroup(d, r.form); if (rg) { P.route = rg; P.routeRaw = withExtra(d, 'route').replace(/\(\)$/, ''); }
+      if (!P.route && d.visitRoute) { P.routeRaw = String(d.visitRoute).trim(); P.route = '기타(직접 기재)'; }
+    }
+  }
+  P.region = residence(P.address); P.gu = P.region.split(' ')[0] || ''; P.dong = P.region.split(' ')[1] || '';
+  P.links = caseLinks(c);
+  const a = ages(P.birth); P.man = a ? a.man : ''; P.kor = a ? a.kor : '';
+  P.ageBand = a ? (a.man < 20 ? '20세 미만' : a.man >= 80 ? '80세 이상' : `${Math.floor(a.man / 10) * 10}대`) : '';
+  return P;
+}
+
+
+/* ---------------- 통계 ---------------- */
+const STAT_DIMS = [
+  { k: 'gender', l: '성별' }, { k: 'ageBand', l: '연령대' }, { k: 'gu', l: '거주지 (구 · 군)' }, { k: 'dong', l: '거주지 (동)', hint: '주소에 동 이름이 있을 때만 셉니다' },
+  { k: 'disability', l: '장애유형' }, { k: 'aid', l: '수급여부' }, { k: 'route', l: '발굴(면접)경로', hint: '초기상담 · 희망온돌 서식 기준' },
+  { k: 'links', l: '연계 자원', multi: true, hint: '한 사람이 여러 곳에 연계될 수 있어 합계가 인원보다 클 수 있습니다' },
+  { k: 'program', l: '사업별' }, { k: 'status', l: '진행 상태' },
+];
+function statsRows(cases) {
+  return cases.map(c => { const P = caseProfile(c); return { c, P, program: PROGRAMS[c.program].short, status: c.status, year: c.createdAt ? new Date(c.createdAt).getFullYear() : '' }; });
+}
+function tally(rows, dim) {
+  const m = new Map(); let none = 0;
+  for (const r of rows) {
+    const v = dim.k === 'program' || dim.k === 'status' ? r[dim.k] : r.P[dim.k];
+    const vs = dim.multi ? v : [v];
+    if (!vs || !vs.length || !vs[0]) { none++; continue; }
+    for (const x of vs) m.set(x, (m.get(x) || 0) + 1);
+  }
+  let items = [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'ko'));
+  if (items.length > 10) { const rest = items.slice(9).reduce((s, x) => s + x[1], 0); items = items.slice(0, 9).concat([['그 외', rest]]); }
+  return { items, none };
+}
+function renderStats() {
+  const f = S.sfilter || (S.sfilter = { program: 'all', year: 'all', status: 'all' });
+  const allCases = [...S.cases.values()];
+  const years = [...new Set(allCases.map(c => c.createdAt ? new Date(c.createdAt).getFullYear() : null).filter(Boolean))].sort((a, b) => b - a);
+  const cases = allCases.filter(c => (f.program === 'all' || c.program === f.program) && (f.status === 'all' || c.status === f.status) && (f.year === 'all' || (c.createdAt && String(new Date(c.createdAt).getFullYear()) === f.year)));
+  const rows = statsRows(cases);
+  const people = new Set(cases.map(c => c.clientId)).size;
+  const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''}" data-sf="${key}" data-v="${val}">${label}</button>`;
+  const cards = STAT_DIMS.filter(d => !(f.program !== 'all' && d.k === 'program')).map(d => {
+    const { items, none } = tally(rows, d); const tot = rows.length || 1; const max = Math.max(1, ...items.map(x => x[1]));
+    return `<div class="scard"><h3>${esc(d.l)}</h3><p class="small">${d.hint ? esc(d.hint) + ' · ' : ''}${none ? `미입력 ${none}건` : '모두 입력됨'}</p>
+      ${items.length ? `<div class="bars" role="table" aria-label="${esc(d.l)}">${items.map(([k, n]) => `<div class="bl" role="cell" title="${esc(k)}">${esc(k)}</div><div class="bt" role="cell" title="${esc(k)}: ${n}건 (${Math.round(n / tot * 100)}%)"><div class="bf" style="width:${(n / max * 100).toFixed(1)}%"></div></div><div class="bv" role="cell"><b>${n}</b> · ${Math.round(n / tot * 100)}%</div>`).join('')}</div>` : '<p class="small">자료가 없습니다.</p>'}</div>`;
+  }).join('');
+  $('#app').innerHTML = `
+    <div class="topbar"><button class="btn" id="bBack">‹ 대시보드</button><h1>통계</h1><span class="sp"></span><button class="btn pri" id="sXlsx">엑셀로 내려받기</button></div>
+    <div class="sec-h"><div class="chips-f">${chip('program', 'all', '전체 사업')}${Object.entries(PROGRAMS).map(([k, p]) => chip('program', k, p.short)).join('')}</div></div>
+    <div class="sec-h"><div class="chips-f">${chip('year', 'all', '전체 기간')}${years.map(y => chip('year', String(y), y + '년')).join('')}</div>
+      <div class="chips-f">${chip('status', 'all', '모든 상태')}${CASE_STATUS.map(s => chip('status', s, s)).join('')}</div></div>
+    <div class="stats-top"><div class="stile"><small>상담 건수</small><b>${cases.length}</b></div><div class="stile"><small>대상자 수</small><b>${people}</b></div>
+      <div class="stile"><small>진행중</small><b>${cases.filter(c => c.status === '진행중').length}</b></div><div class="stile"><small>완료 · 종결</small><b>${cases.filter(c => c.status !== '진행중').length}</b></div></div>
+    <p class="small">상담 1건을 1명으로 셉니다. 막대 옆 숫자는 건수와 비율입니다. 장애유형 · 수급여부는 같은 대상자의 가장 최근 서식에서 가져옵니다.</p>
+    ${cases.length ? `<div class="sgrid">${cards}</div>` : '<div class="empty">조건에 맞는 상담이 없습니다.</div>'}`;
+  $('#bBack').onclick = () => go({ name: 'dash' });
+  $$('[data-sf]').forEach(b => b.onclick = () => { f[b.dataset.sf] = b.dataset.v; renderStats(); });
+  $('#sXlsx').onclick = () => exportXlsx(cases, f);
+}
+
+/* ---------------- 엑셀(.xlsx) 내보내기 ---------------- */
+function xlsxSheet(rows, widths) {
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const x = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const body = rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => {
+    const ref = col(ci) + (ri + 1); const st = ri === 0 ? ' s="1"' : '';
+    if (v === '' || v == null) return ri === 0 ? `<c r="${ref}"${st}/>` : '';
+    if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  }).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>${rows.length > 1 ? `<autoFilter ref="A1:${col(rows[0].length - 1)}${rows.length}"/>` : ''}</worksheet>`;
+}
+function buildXlsx(sheets) {
+  const E = t => enc.encode(t);
+  const files = [
+    { name: '[Content_Types].xml', data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`) },
+    { name: '_rels/.rels', data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+    { name: 'xl/workbook.xml', data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`) },
+    { name: 'xl/_rels/workbook.xml.rels', data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
+    { name: 'xl/styles.xml', data: E(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EEF6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`) },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: E(xlsxSheet(s.rows, s.widths)) })),
+  ];
+  return new Blob([zip(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function exportXlsx(cases, f) {
+  if (!cases.length) return toast('내려받을 상담이 없습니다');
+  if (!confirm(`상담 ${cases.length}건의 대상자 정보(이름 · 연락처 · 주소 포함)를 엑셀 파일로 저장합니다.\n\n이 파일은 암호화되지 않습니다. 업무용 기기에만 저장하고, 다 쓴 뒤에는 지워 주세요. 계속할까요?`)) return;
+  const rows = statsRows([...cases].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)));
+  const head = ['접수번호', '성명', '성별', '생년월일', '만 나이', '나이', '연락처', '주소', '거주지', '장애유형', '수급여부', '수급(상세)', '발굴(면접)경로', '연계 자원', '사업', '진행 상태', '상담 시작일', '최근 수정일', '작성한 서식'];
+  const d10 = t => t ? new Date(t).toLocaleDateString('sv-SE') : '';
+  const list = [head].concat(rows.map(({ c, P, program, status }) => [P.receiptNo, P.name, P.gender, P.birth, P.man, P.kor, P.phone, P.address, P.region, P.disability, P.aid, P.aidRaw, P.routeRaw || P.route, P.links.join(', '), program, status, d10(c.createdAt), d10(c.updatedAt),
+    caseRecords(c).map(r => FORMS[r.form].short + (r.status === '완료' ? '' : '(작성중)')).join(', ')]));
+  const st = [['항목', '구분', '건수', '비율(%)']];
+  for (const d of STAT_DIMS) { const { items, none } = tally(rows, d); for (const [k, n] of items) st.push([d.l, k, n, Math.round(n / rows.length * 1000) / 10]); if (none) st.push([d.l, '미입력', none, Math.round(none / rows.length * 1000) / 10]); }
+  const blob = buildXlsx([
+    { name: '대상자 목록', rows: list, widths: [11, 10, 6, 12, 8, 6, 14, 36, 18, 16, 12, 18, 20, 26, 10, 9, 12, 12, 34] },
+    { name: '항목별 통계', rows: st, widths: [16, 26, 8, 9] },
+  ]);
+  download(blob, `상담목록_${today()}.xlsx`);
+  toast('엑셀 파일을 저장했습니다');
 }
 
 /* ---------------- 새 상담 ---------------- */
@@ -1039,6 +1223,7 @@ function renderCase(caseId) {
   const cl = S.clients.get(c.clientId) || {};
   const p = PROGRAMS[c.program];
   const others = [...S.cases.values()].filter(x => x.clientId === c.clientId && x.id !== c.id);
+  const PF = caseProfile(c);
   const stepNames = { cm_needs: '필요시', cm_assess: '필요시' };
   const stepCards = p.steps.map((f, i) => {
     const r = stepRecord(c, f);
@@ -1055,7 +1240,11 @@ function renderCase(caseId) {
       <div class="kv"><div><small>성명</small>${esc(cl.name || '')}</div><div><small>생년월일</small>${esc(cl.birth || '')} ${esc(ageOf(cl.birth))}</div>
       <div><small>성별</small>${esc(cl.gender || '')}</div><div><small>연락처</small>${esc(cl.phone || '')}</div>
       <div style="grid-column:1/-1"><small>주소</small>${esc(cl.address || '')}</div>
-      <div><small>접수번호</small>${esc(c.receiptNo || '')}</div><div><small>상담 시작</small>${fmtDT(c.createdAt)}</div></div>
+      <div><small>접수번호</small><input id="cRcpt" value="${esc(c.receiptNo || '')}" style="min-height:36px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;width:100%"></div><div><small>상담 시작</small>${fmtDT(c.createdAt)}</div>
+      <div><small>장애유형</small>${esc(PF.disability || '-')}</div><div><small>수급여부</small>${esc(PF.aidRaw || '-')}</div>
+      <div><small>발굴(면접)경로</small>${esc(PF.routeRaw || '-')}</div><div><small>거주지</small>${esc(PF.region || '-')}</div>
+      <div style="grid-column:1/-1"><small>연계 자원 <span class="small">(쉼표로 구분 · 통계에 쓰입니다)</span></small><input id="cLinks" value="${esc(c.links || '')}" placeholder="예) 주민센터, 보건소, 푸드뱅크" style="min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;width:100%">
+        ${PF.links.filter(x => !String(c.links || '').includes(x)).length ? `<span class="small">서식에서 찾은 연계 기관: ${esc(PF.links.filter(x => !String(c.links || '').includes(x)).join(', '))}</span>` : ''}</div></div>
       <p class="small" style="margin:10px 0 0">서식에서 성명·생년월일·연락처·주소를 고치면 대상자 정보에도 반영됩니다.</p></div>
     <div class="panel"><h2>${esc(p.name)} 진행</h2><div class="stepcards">${stepCards}</div></div>
     <div class="panel"><h2>이 대상자의 다른 상담</h2>
@@ -1064,6 +1253,8 @@ function renderCase(caseId) {
     <div style="text-align:right"><button class="btn danger" id="bDelCase">이 상담 삭제</button></div>`;
   $('#bBack').onclick = () => go({ name: 'dash' });
   $('#cStatus').onchange = async e => { c.status = e.target.value; c.updatedAt = Date.now(); await putItem(c); toast('상태를 바꿨습니다'); };
+  $('#cRcpt').onchange = async e => { c.receiptNo = e.target.value.trim(); c.updatedAt = Date.now(); await putItem(c); toast('접수번호를 저장했습니다'); };
+  $('#cLinks').onchange = async e => { c.links = e.target.value.trim(); c.updatedAt = Date.now(); await putItem(c); toast('연계 자원을 저장했습니다'); };
   $$('[data-open]').forEach(b => b.onclick = () => go({ name: 'form', recordId: b.dataset.open }));
   $$('[data-print]').forEach(b => b.onclick = () => printRecord(S.records.get(b.dataset.print)));
   $$('[data-docx]').forEach(b => b.onclick = () => saveDocx(S.records.get(b.dataset.docx)));
