@@ -1149,18 +1149,27 @@ function batchImport() {
               items.push({ file: x.file || file.name, program: prog, form: fm, res: { data: d, found }, name, birth, dup, sameCase: dup && [...S.cases.values()].some(c => c.clientId === dup.id && c.program === prog) }); }
             continue;
           }
-          const { segs } = await fileSegments(file); const res = mapSegmentsToForm(segs, form);
-          const d = res.data; const name = get(d, 'name') || ''; const birth = get(d, 'birth') || '';
+          const { segs } = await fileSegments(file);
+          // 고른 서식으로 이름을 못 찾으면 다른 서식으로도 맞춰 보고 가장 잘 맞는 것을 씀
+          let best = null;
+          for (const [pk, pp] of [[program, PROGRAMS[program]], ...Object.entries(PROGRAMS).filter(([k]) => k !== program)]) {
+            const fm = pp.steps[0]; const r0 = mapSegmentsToForm(segs, fm); const pf0 = FORMS[fm].prefill || {};
+            const nk = Object.keys(pf0).find(k => pf0[k] === 'name') || 'name'; const sc = r0.found.length + (r0.data[nk] ? 100 : 0) + (pk === program ? 2 : 0);
+            if (!best || sc > best.sc) best = { sc, pk, fm, r0 };
+          }
+          const res = best.r0; const itProgram = best.pk, itForm = best.fm; const pf1 = FORMS[itForm].prefill || {};
+          const get1 = ck => { const fk = Object.keys(pf1).find(k => pf1[k] === ck); return fk ? res.data[fk] : (res.data[ck] || ''); };
+          const d = res.data; const name = get1('name') || ''; const birth = get1('birth') || '';
           const dup = [...S.clients.values()].find(c => c.name === name && (!birth || !c.birth || c.birth === birth));
-          const sameCase = dup && [...S.cases.values()].some(c => c.clientId === dup.id && c.program === program);
-          items.push({ file: file.name, program, form, res, name, birth, dup, sameCase });
+          const sameCase = dup && [...S.cases.values()].some(c => c.clientId === dup.id && c.program === itProgram);
+          items.push({ file: file.name, program: itProgram, form: itForm, res, name, birth, dup, sameCase });
         } catch (err) { items.push({ file: file.name, err: /^[가-힣]/.test(err.message) ? err.message : '읽지 못했습니다' }); }
       }
       $('#bSt', box).textContent = `${items.filter(x => !x.err).length}개를 읽었습니다. 넣을 대상자를 확인하세요.`;
       $('#bList', box).innerHTML = items.map((it, i) => it.err ? `<div class="small" style="padding:8px 0;border-bottom:1px solid var(--line)">✕ ${esc(it.file)}: ${esc(it.err)}</div>`
         : `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)">
             <input type="checkbox" data-bi="${i}" ${it.name && !it.sameCase ? 'checked' : ''} style="width:22px;height:22px;min-height:0;margin-top:2px">
-            <span style="flex:1"><b>${esc(it.name || '(이름을 찾지 못함)')}</b> <span class="small">${esc(it.birth || '')} · ${it.res.found.length}개 항목</span><br>
+            <span style="flex:1"><b>${esc(it.name || '(이름을 찾지 못함)')}</b> <span class="small">${esc(it.birth || '')} · ${esc(PROGRAMS[it.program].short)} · ${it.res.found.length}개 항목</span><br>
             <span class="small">${esc(it.file)}${it.sameCase ? ' · 이미 같은 사업의 상담이 있어 기본으로 빼 두었습니다' : it.dup ? ' · 기존 대상자에 추가됩니다' : ''}</span></span></label>`).join('');
       $('#bGo', box).disabled = !items.some(x => !x.err && x.name);
     };
