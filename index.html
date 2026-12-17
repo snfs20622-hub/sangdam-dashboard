@@ -750,6 +750,7 @@ async function putItem(obj) {
   if (!S.key) throw new Error('locked');
   const e = await encObj(S.key, obj);
   await tx('items', 'readwrite', st => { st.put({ id: obj.id, ...e }); });
+  if (obj.kind !== 'tomb') syncSoon();
 }
 // 삭제는 '삭제 표시(tomb)'로 남겨 두어, 다른 기기와 합칠 때 지운 기록이 되살아나지 않게 합니다
 async function delItem(id) { const t = { id, kind: 'tomb', updatedAt: Date.now() }; S.tombs.set(id, t); await putItem(t); syncSoon(); }
@@ -945,6 +946,7 @@ function renderDash() {
       <span class="sp"></span>
       ${SY.cfg && SY.cfg.on ? `<button class="btn" id="bSync"><span id="syncSt">${esc(SY.status || '☁ 동기화')}</span></button>` : ''}
       <button class="btn" id="bBackup">백업</button><button class="btn" id="bSet">설정</button><button class="btn pri" id="bLock" title="${S.remembered ? '잠그면 다음에 비밀번호를 다시 입력해야 합니다' : ''}">잠금</button></div>
+    ${SY.cfg && SY.cfg.on && !tokenGet() ? `<div class="warnbar">⚠ 구글 드라이브 동기화가 멈춰 있습니다. 지금은 이 기기의 기록이 다른 기기로 가지 않고, 다른 기기의 기록도 들어오지 않습니다. <button class="btn sm" id="bReSync">구글 다시 연결</button></div>` : ''}
     ${needBackup ? `<div class="warnbar">⚠ ${days === null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${days}일 전입니다.`} 기록은 이 기기에만 있으니 정기적으로 백업 파일을 저장해 두세요. <button class="btn sm" id="bBackup2">지금 백업</button></div>` : ''}
     <div class="grid4">${cards}</div>
     <div class="sec-h"><h2>상담 목록</h2><button class="btn sm" id="bStats">통계 보기</button><button class="btn sm" id="bBatch">파일 여러 개 불러오기</button><button class="btn sm ${S.selMode ? 'pri' : ''}" id="bSel">${S.selMode ? '선택 끝내기' : '골라서 삭제'}</button><button class="btn sm" id="bXlsx">엑셀로 내려받기</button>
@@ -977,6 +979,7 @@ function renderDash() {
   $('#bBatch').onclick = () => batchImport();
   $('#bXlsx').onclick = () => exportXlsx(list);
   $('#bBackup2') && ($('#bBackup2').onclick = doBackup);
+  $('#bReSync') && ($('#bReSync').onclick = () => { sessionStorage.removeItem('sd_autherr'); googleSignIn(false); });
 }
 
 
@@ -2668,6 +2671,7 @@ function captureOAuthReturn() {
   history.replaceState(null, '', location.pathname + location.search);
   const st = sessionStorage.getItem('sd_state'); sessionStorage.removeItem('sd_state');
   if (!st || h.get('state') !== st) return;
+  if (h.get('access_token')) sessionStorage.removeItem('sd_autherr');
   if (h.get('access_token')) sessionStorage.setItem('sd_tok', JSON.stringify({ tok: h.get('access_token'), exp: Date.now() + (+h.get('expires_in') || 3600) * 1000 }));
   else sessionStorage.setItem('sd_autherr', h.get('error') || 'error');
 }
@@ -2730,7 +2734,7 @@ function setSyncStatus(t) { SY.status = t; const el = $('#syncSt'); if (el) el.t
 async function syncNow(manual) {
   if (!S.key || !SY.cfg || !SY.cfg.on || SY.busy) return;
   if (!navigator.onLine) { setSyncStatus('☁ 오프라인'); return; }
-  if (!tokenGet()) { setSyncStatus('☁ 다시 연결 필요'); if (manual) googleSignIn(false); return; }
+  if (!tokenGet()) { setSyncStatus('☁ 다시 연결 필요'); if (manual) googleSignIn(false); else maybeSilentSignIn(); return; }
   SY.busy = true; setSyncStatus('☁ 동기화 중…');
   try {
     await flushSave();
@@ -2761,7 +2765,14 @@ async function syncNow(manual) {
     if (e.auth && manual) googleSignIn(false);
   } finally { SY.busy = false; }
 }
-function syncSoon() { if (!SY.cfg || !SY.cfg.on) return; clearTimeout(SY.timer); SY.timer = setTimeout(() => syncNow(false), 15000); }
+// 구글 연결은 약 1시간마다 끝남: 대시보드에 있을 때만 자동으로 다시 연결 (작성 중인 서식은 건드리지 않음)
+function maybeSilentSignIn() {
+  if (!S.key || !SY.cfg || !SY.cfg.on || !navigator.onLine || sessionStorage.getItem('sd_autherr')) return;
+  if (S.view.name !== 'dash' || $('#modal .bg')) return;
+  const last = +(localStorage.getItem('sd_silentAt') || 0); if (Date.now() - last < 20 * 60000) return;
+  localStorage.setItem('sd_silentAt', String(Date.now())); googleSignIn(true);
+}
+function syncSoon() { if (!SY.cfg || !SY.cfg.on || SY.busy) return; clearTimeout(SY.timer); SY.timer = setTimeout(() => syncNow(false), 15000); }
 // 이 기기에서 처음 연결할 때: 드라이브에 파일이 없으면 이 기기 비밀번호를 동기화 비밀번호로 사용
 async function syncSetupAfterAuth() {
   SY.cfg = SY.cfg || {};
@@ -2824,10 +2835,10 @@ async function syncAfterUnlock() {
   if (!SY.cfg || !SY.cfg.on) return;
   if (tokenGet()) return syncNow(false);
   const err = sessionStorage.getItem('sd_autherr');
-  if (!err && navigator.onLine && !sessionStorage.getItem('sd_tried')) { sessionStorage.setItem('sd_tried', '1'); return googleSignIn(true); }
+  if (!err && navigator.onLine && !sessionStorage.getItem('sd_tried')) { sessionStorage.setItem('sd_tried', '1'); localStorage.setItem('sd_silentAt', String(Date.now())); return googleSignIn(true); }
   setSyncStatus('☁ 다시 연결 필요');
 }
-setInterval(() => { if (S.key && SY.cfg && SY.cfg.on && tokenGet()) syncNow(false); }, 3 * 60000);
+setInterval(() => { if (S.key && SY.cfg && SY.cfg.on) syncNow(false); }, 3 * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.key && SY.cfg && SY.cfg.on && Date.now() - (SY.cfg.lastSync || 0) > 60000) syncNow(false); });
 
 captureOAuthReturn();
