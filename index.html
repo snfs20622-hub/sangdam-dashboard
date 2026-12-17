@@ -1125,7 +1125,7 @@ function batchImport() {
   modal(`<h2>파일 여러 개 불러오기</h2>
     <p class="small">이미 작성된 신청서나 면접지(한글 · PDF)를 한꺼번에 골라 대상자 목록에 넣습니다. 정리된 불러오기 파일(.json)도 넣을 수 있습니다. 파일은 이 기기 안에서만 읽습니다.</p>
     <div class="fld"><span class="lb">어떤 서식인가요?</span><div class="chips">${Object.entries(PROGRAMS).map(([k, p], i) => `<label class="chip"><input type="radio" name="bProg" value="${k}" ${i === 3 ? 'checked' : ''}>${esc(FORMS[p.steps[0]].short)} <small>(${esc(p.short)})</small></label>`).join('')}</div></div>
-    <div style="margin-top:12px"><label class="btn pri">파일 고르기<input type="file" id="bFiles" multiple accept=".hwp,.hwpx,.pdf,.json,application/pdf,application/json" hidden></label> <span class="small" id="bSt"></span></div>
+    <div style="margin-top:12px"><label class="btn pri">파일 고르기<input type="file" id="bFiles" multiple hidden></label> <span class="small" id="bSt"></span></div>
     <div id="bList" style="max-height:48vh;overflow:auto;margin-top:10px"></div>
     <div class="acts"><button class="btn" id="bX">닫기</button><button class="btn pri" id="bGo" disabled>선택한 대상자 넣기</button></div>`, box => {
     let items = [];
@@ -1139,8 +1139,9 @@ function batchImport() {
         $('#bSt', box).textContent = `읽는 중… (${n + 1}/${files.length})`;
         const file = files[n];
         try {
-          if (/\.json$/i.test(file.name)) { // 정리된 불러오기 파일 (여러 명)
-            const j = JSON.parse(await file.text()); if (j.format !== 'sangdam-import' || !Array.isArray(j.items)) throw new Error('불러오기 파일 형식이 아닙니다');
+          const head = new Uint8Array(await file.slice(0, 4).arrayBuffer()); const isJson = /\.json$/i.test(file.name) || (head[0] === 0x7B) || (head[0] === 0xEF && head[3] === 0x7B);
+          if (isJson) { // 정리된 불러오기 파일 (여러 명)
+            const j = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); if (j.format !== 'sangdam-import' || !Array.isArray(j.items)) throw new Error('불러오기 파일 형식이 아닙니다');
             const prog = PROGRAMS[j.program] ? j.program : program; const fm = PROGRAMS[prog].steps[0]; const pff = FORMS[fm].prefill || {};
             for (const x of j.items) { const d = x.data || {}; const found = allFields(FORMS[fm]).filter(f => f.k && d[f.k] != null && d[f.k] !== '' && !(Array.isArray(d[f.k]) && !d[f.k].length)).map(f => ({ f, show: '' }));
               const g2 = ck => { const fk = Object.keys(pff).find(k => pff[k] === ck); return fk ? d[fk] : (d[ck] || ''); };
