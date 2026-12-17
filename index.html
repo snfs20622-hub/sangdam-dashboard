@@ -67,8 +67,10 @@ button{cursor:pointer}
 .scard h3{margin:0 0 2px;font-size:16px}.scard .small{margin:0 0 10px}
 .bars{display:grid;grid-template-columns:minmax(90px,max-content) 1fr auto;gap:2px 10px;align-items:center}
 .bars .bl{font-size:14px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
-.bars .bt{height:22px;position:relative;border-radius:4px;cursor:default}
+.bars .bt{height:28px;position:relative;border-radius:4px}
 .bars .bt:hover{background:#f2f5f9}
+.bars .brow{cursor:pointer}
+.linkbtn{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit;cursor:pointer;min-height:0}
 .bars .bf{position:absolute;left:0;top:3px;bottom:3px;background:#257de0;border-radius:0 4px 4px 0;min-width:2px}
 .bars .bv{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .bars .bv b{color:var(--text)}
@@ -1039,16 +1041,17 @@ function statsRows(cases) {
   return cases.map(c => { const P = caseProfile(c); return { c, P, program: PROGRAMS[c.program].short, status: c.status, year: c.createdAt ? new Date(c.createdAt).getFullYear() : '' }; });
 }
 function tally(rows, dim) {
-  const m = new Map(); let none = 0;
+  const m = new Map(); const who = new Map(); let none = 0; const noneRows = [];
   for (const r of rows) {
     const v = dim.k === 'program' || dim.k === 'status' ? r[dim.k] : r.P[dim.k];
     const vs = dim.multi ? v : [v];
-    if (!vs || !vs.length || !vs[0]) { none++; continue; }
-    for (const x of vs) m.set(x, (m.get(x) || 0) + 1);
+    if (!vs || !vs.length || !vs[0]) { none++; noneRows.push(r); continue; }
+    for (const x of vs) { m.set(x, (m.get(x) || 0) + 1); if (!who.has(x)) who.set(x, []); who.get(x).push(r); }
   }
   let items = [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'ko'));
-  if (items.length > 10) { const rest = items.slice(9).reduce((s, x) => s + x[1], 0); items = items.slice(0, 9).concat([['그 외', rest]]); }
-  return { items, none };
+  if (items.length > 10) { const rest = items.slice(9).reduce((s, x) => s + x[1], 0); who.set('그 외', items.slice(9).flatMap(([k]) => who.get(k))); items = items.slice(0, 9).concat([['그 외', rest]]); }
+  who.set('미입력', noneRows);
+  return { items, none, who };
 }
 function renderStats() {
   const f = S.sfilter || (S.sfilter = { program: 'all', year: 'all', status: 'all' });
@@ -1058,10 +1061,11 @@ function renderStats() {
   const rows = statsRows(cases);
   const people = new Set(cases.map(c => c.clientId)).size;
   const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''}" data-sf="${key}" data-v="${val}">${label}</button>`;
+  const tallies = {};
   const cards = STAT_DIMS.filter(d => !(f.program !== 'all' && d.k === 'program')).map(d => {
-    const { items, none } = tally(rows, d); const tot = rows.length || 1; const max = Math.max(1, ...items.map(x => x[1]));
-    return `<div class="scard"><h3>${esc(d.l)}</h3><p class="small">${d.hint ? esc(d.hint) + ' · ' : ''}${none ? `미입력 ${none}건` : '모두 입력됨'}</p>
-      ${items.length ? `<div class="bars" role="table" aria-label="${esc(d.l)}">${items.map(([k, n]) => `<div class="bl" role="cell" title="${esc(k)}">${esc(k)}</div><div class="bt" role="cell" title="${esc(k)}: ${n}건 (${Math.round(n / tot * 100)}%)"><div class="bf" style="width:${(n / max * 100).toFixed(1)}%"></div></div><div class="bv" role="cell"><b>${n}</b> · ${Math.round(n / tot * 100)}%</div>`).join('')}</div>` : '<p class="small">자료가 없습니다.</p>'}</div>`;
+    const T = tally(rows, d); tallies[d.k] = T; const { items, none } = T; const tot = rows.length || 1; const max = Math.max(1, ...items.map(x => x[1]));
+    return `<div class="scard"><h3>${esc(d.l)}</h3><p class="small">${d.hint ? esc(d.hint) + ' · ' : ''}${none ? `<button class="linkbtn" data-drill="${d.k}" data-v="미입력">미입력 ${none}건</button>` : '모두 입력됨'}</p>
+      ${items.length ? `<div class="bars" role="table" aria-label="${esc(d.l)}">${items.map(([k, n]) => `<div class="bl brow" role="cell" data-drill="${d.k}" data-v="${esc(k)}" title="${esc(k)} · 눌러서 명단 보기">${esc(k)}</div><div class="bt brow" role="cell" data-drill="${d.k}" data-v="${esc(k)}" title="${esc(k)}: ${n}건 (${Math.round(n / tot * 100)}%) · 눌러서 명단 보기"><div class="bf" style="width:${(n / max * 100).toFixed(1)}%"></div></div><div class="bv brow" role="cell" data-drill="${d.k}" data-v="${esc(k)}"><b>${n}</b> · ${Math.round(n / tot * 100)}%</div>`).join('')}</div>` : '<p class="small">자료가 없습니다.</p>'}</div>`;
   }).join('');
   $('#app').innerHTML = `
     <div class="topbar"><button class="btn" id="bBack">‹ 대시보드</button><h1>통계</h1><span class="sp"></span><button class="btn pri" id="sXlsx">엑셀로 내려받기</button></div>
@@ -1070,10 +1074,20 @@ function renderStats() {
       <div class="chips-f">${chip('status', 'all', '모든 상태')}${CASE_STATUS.map(s => chip('status', s, s)).join('')}</div></div>
     <div class="stats-top"><div class="stile"><small>상담 건수</small><b>${cases.length}</b></div><div class="stile"><small>대상자 수</small><b>${people}</b></div>
       <div class="stile"><small>진행중</small><b>${cases.filter(c => c.status === '진행중').length}</b></div><div class="stile"><small>완료 · 종결</small><b>${cases.filter(c => c.status !== '진행중').length}</b></div></div>
-    <p class="small">상담 1건을 1명으로 셉니다. 막대 옆 숫자는 건수와 비율입니다. 장애유형 · 수급여부는 같은 대상자의 가장 최근 서식에서 가져옵니다.</p>
+    <p class="small">상담 1건을 1명으로 셉니다. 막대 옆 숫자는 건수와 비율입니다. <b>막대를 누르면 해당하는 사람 명단이 나옵니다.</b> 장애유형 · 수급여부는 같은 대상자의 가장 최근 서식에서 가져옵니다.</p>
     ${cases.length ? `<div class="sgrid">${cards}</div>` : '<div class="empty">조건에 맞는 상담이 없습니다.</div>'}`;
   $('#bBack').onclick = () => go({ name: 'dash' });
   $$('[data-sf]').forEach(b => b.onclick = () => { f[b.dataset.sf] = b.dataset.v; renderStats(); });
+  $$('[data-drill]').forEach(b => b.onclick = () => {
+    const dim = STAT_DIMS.find(x => x.k === b.dataset.drill); const list = (tallies[dim.k].who.get(b.dataset.v) || []);
+    modal(`<h2>${esc(dim.l)} · ${esc(b.dataset.v)} <span class="small">${list.length}건</span></h2>
+      <div class="list" style="max-height:60vh;overflow:auto">${list.map(({ c, P }) => `<div class="row" data-dcase="${c.id}"><div class="who"><b>${esc(P.name || '(이름 없음)')}</b><small>${esc(P.birth || '')}${P.receiptNo ? ' · 접수 ' + esc(P.receiptNo) : ''}</small></div>${progBadge(c.program)}<div class="meta small" style="white-space:normal;max-width:45%">${esc(P.address || '')}</div></div>`).join('') || '<div class="empty">없음</div>'}</div>
+      <p class="small">이름을 누르면 상담 화면으로 갑니다. 서식에서 주소 등을 고치면 통계에 바로 반영됩니다.</p>
+      <div class="acts"><button class="btn" id="dX">닫기</button></div>`, box => {
+      $('#dX', box).onclick = closeModal;
+      $$('[data-dcase]', box).forEach(r => r.onclick = () => { closeModal(); go({ name: 'case', caseId: r.dataset.dcase }); });
+    });
+  });
   $('#sXlsx').onclick = () => exportXlsx(cases, f);
 }
 
