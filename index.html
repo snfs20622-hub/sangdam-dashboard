@@ -2402,10 +2402,15 @@ const IMPORT_GRIDS = {
 function moneyText(t) {
   t = String(t || '').trim(); if (!t || /^[-–—]+$/.test(t)) return '';
   const m = /^약?\s*([\d,]+(?:\.\d+)?)\s*(만\s*원|만|천\s*원|원)?$/.exec(t);
-  if (!m) return t;
+  if (!m) return moneyNote(t);
   let n = parseFloat(m[1].replace(/,/g, '')); const u = (m[2] || '').replace(/\s/g, '');
   if (u.startsWith('만')) n *= 10000; else if (u.startsWith('천')) n *= 1000; else if (!u && n < 1000) n *= 10000; // 단위 없는 작은 수는 만원 단위로 봄
   return String(Math.round(n));
+}
+// 글과 섞인 금액은 적힌 그대로 두되, 단위 없는 숫자는 만원으로 보고 "만원"을 붙임 (예: "치료비40" → "치료비 40만원")
+function moneyNote(t) {
+  return String(t || '').replace(/∂/g, 'α').replace(/([가-힣])(\d)/g, '$1 $2')
+    .replace(/(\d+(?:\.\d+)?)(?![\d.]|,\d|\s*(만|천|원|%|종|세|개|회|명|년|월|일|시|~|-))/g, '$1만원').trim();
 }
 function importGrids(segs, formKey, out, found, fields) {
   const specs = IMPORT_GRIDS[formKey]; if (!specs || !segs.length || segs[0].line == null) return;
@@ -2440,7 +2445,7 @@ function importGrids(segs, formKey, out, found, fields) {
     }
     for (const c of cols) {
       const raw = (vals[c.k] || []).filter(v => !/^[-–—]+$/.test(v)); if (!raw.length) continue;
-      const v = raw.length === 1 ? moneyText(raw[0]) : raw.join(' ').replace(/\s*,\s*/g, ', ').replace(/,\s*$/, ''); if (!v) continue;
+      const v = raw.length === 1 ? moneyText(raw[0]) : moneyNote(raw.join(' ').replace(/\s*,\s*/g, ', ').replace(/,\s*$/, '').replace(/(\d) (?=[가-힣])/g, '$1, ')); if (!v) continue;
       out[c.k] = v; const f = fields.find(z => z.k === c.k); for (let q = found.length - 1; q >= 0; q--) if (found[q].f && found[q].f.k === c.k) found.splice(q, 1); if (f) found.push({ f, show: /^\d+$/.test(v) ? Number(v).toLocaleString('ko-KR') + '원' : v });
     }
   }
