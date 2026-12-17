@@ -935,7 +935,7 @@ function renderDash() {
       <button class="btn" id="bBackup">백업</button><button class="btn" id="bSet">설정</button><button class="btn pri" id="bLock" title="${S.remembered ? '잠그면 다음에 비밀번호를 다시 입력해야 합니다' : ''}">잠금</button></div>
     ${needBackup ? `<div class="warnbar">⚠ ${days === null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${days}일 전입니다.`} 기록은 이 기기에만 있으니 정기적으로 백업 파일을 저장해 두세요. <button class="btn sm" id="bBackup2">지금 백업</button></div>` : ''}
     <div class="grid4">${cards}</div>
-    <div class="sec-h"><h2>상담 목록</h2><button class="btn sm" id="bStats">통계 보기</button><button class="btn sm" id="bXlsx">엑셀로 내려받기</button>
+    <div class="sec-h"><h2>상담 목록</h2><button class="btn sm" id="bStats">통계 보기</button><button class="btn sm" id="bBatch">파일 여러 개 불러오기</button><button class="btn sm" id="bXlsx">엑셀로 내려받기</button>
       <div class="chips-f">${chip('program', 'all', '전체')}${Object.entries(PROGRAMS).map(([k, p]) => chip('program', k, p.short)).join('')}</div>
       <div class="chips-f">${chip('status', '진행중', '진행중')}${chip('status', '완료', '완료')}${chip('status', '종결', '종결')}${chip('status', 'all', '모두')}</div>
     </div>
@@ -950,6 +950,7 @@ function renderDash() {
   $('#bSet').onclick = () => openSettings();
   $('#bBackup').onclick = openBackup;
   $('#bStats').onclick = () => go({ name: 'stats' });
+  $('#bBatch').onclick = () => batchImport();
   $('#bXlsx').onclick = () => exportXlsx(list);
   $('#bBackup2') && ($('#bBackup2').onclick = doBackup);
 }
@@ -978,7 +979,7 @@ function normAid(v) {
 function residence(addr) {
   const t = String(addr || '').split(/[\s,]+/);
   const gu = t.find(x => /^[가-힣]{1,6}[구군]$/.test(x)) || t.find(x => /^[가-힣]{1,6}시$/.test(x) && !/특별시|광역시/.test(x)) || '';
-  const dong = t.find(x => /^[가-힣0-9]{1,8}[동읍면]$/.test(x) && !/[0-9]+동$/.test(x)) || '';
+  const dm = /(?:^|[\s,(])([가-힣]{1,6}\d{0,2}[동읍면])(?=[\s,)]|$)/.exec(String(addr || '')); const dong = dm ? dm[1] : '';
   return [gu, dong].filter(Boolean).join(' ');
 }
 function withExtra(d, k) { const v = d[k]; if (!v) return ''; const ex = d[`${k}__${v}`]; return ex ? `${v}(${ex})` : v; }
@@ -1116,6 +1117,65 @@ function exportXlsx(cases, f) {
   ]);
   download(blob, `상담목록_${today()}.xlsx`);
   toast('엑셀 파일을 저장했습니다');
+}
+
+
+/* ---------------- 파일 여러 개 한꺼번에 불러오기 ---------------- */
+function batchImport() {
+  modal(`<h2>파일 여러 개 불러오기</h2>
+    <p class="small">이미 작성된 신청서나 면접지(한글 · PDF)를 한꺼번에 골라 대상자 목록에 넣습니다. 파일은 이 기기 안에서만 읽습니다.</p>
+    <div class="fld"><span class="lb">어떤 서식인가요?</span><div class="chips">${Object.entries(PROGRAMS).map(([k, p], i) => `<label class="chip"><input type="radio" name="bProg" value="${k}" ${i === 3 ? 'checked' : ''}>${esc(FORMS[p.steps[0]].short)} <small>(${esc(p.short)})</small></label>`).join('')}</div></div>
+    <div style="margin-top:12px"><label class="btn pri">파일 고르기<input type="file" id="bFiles" multiple accept=".hwp,.hwpx,.pdf,application/pdf" hidden></label> <span class="small" id="bSt"></span></div>
+    <div id="bList" style="max-height:48vh;overflow:auto;margin-top:10px"></div>
+    <div class="acts"><button class="btn" id="bX">닫기</button><button class="btn pri" id="bGo" disabled>선택한 대상자 넣기</button></div>`, box => {
+    let items = [];
+    $('#bX', box).onclick = closeModal;
+    $('#bFiles', box).onchange = async e => {
+      const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+      const program = $('input[name=bProg]:checked', box).value; const form = PROGRAMS[program].steps[0]; const pf = FORMS[form].prefill || {};
+      const get = (d, ck) => { const fk = Object.keys(pf).find(k => pf[k] === ck); return fk ? d[fk] : (d[ck] || ''); };
+      items = []; $('#bGo', box).disabled = true;
+      for (let n = 0; n < files.length; n++) {
+        $('#bSt', box).textContent = `읽는 중… (${n + 1}/${files.length})`;
+        const file = files[n];
+        try {
+          const { segs } = await fileSegments(file); const res = mapSegmentsToForm(segs, form);
+          const d = res.data; const name = get(d, 'name') || ''; const birth = get(d, 'birth') || '';
+          const dup = [...S.clients.values()].find(c => c.name === name && (!birth || !c.birth || c.birth === birth));
+          const sameCase = dup && [...S.cases.values()].some(c => c.clientId === dup.id && c.program === program);
+          items.push({ file: file.name, program, form, res, name, birth, dup, sameCase });
+        } catch (err) { items.push({ file: file.name, err: /^[가-힣]/.test(err.message) ? err.message : '읽지 못했습니다' }); }
+      }
+      $('#bSt', box).textContent = `${items.filter(x => !x.err).length}개를 읽었습니다. 넣을 대상자를 확인하세요.`;
+      $('#bList', box).innerHTML = items.map((it, i) => it.err ? `<div class="small" style="padding:8px 0;border-bottom:1px solid var(--line)">✕ ${esc(it.file)}: ${esc(it.err)}</div>`
+        : `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)">
+            <input type="checkbox" data-bi="${i}" ${it.name && !it.sameCase ? 'checked' : ''} style="width:22px;height:22px;min-height:0;margin-top:2px">
+            <span style="flex:1"><b>${esc(it.name || '(이름을 찾지 못함)')}</b> <span class="small">${esc(it.birth || '')} · ${it.res.found.length}개 항목</span><br>
+            <span class="small">${esc(it.file)}${it.sameCase ? ' · 이미 같은 사업의 상담이 있어 기본으로 빼 두었습니다' : it.dup ? ' · 기존 대상자에 추가됩니다' : ''}</span></span></label>`).join('');
+      $('#bGo', box).disabled = !items.some(x => !x.err && x.name);
+    };
+    $('#bGo', box).onclick = async () => {
+      const pick = $$('[data-bi]', box).filter(c => c.checked).map(c => items[+c.dataset.bi]).filter(x => x.name);
+      if (!pick.length) return toast('넣을 대상자를 체크하세요');
+      for (const it of pick) {
+        const d = it.res.data; const def = FORMS[it.form]; const pf = def.prefill || {};
+        let cl = it.dup;
+        if (!cl) { cl = { id: uid(), kind: 'client', name: it.name, birth: '', gender: '', phone: '', address: '', createdAt: Date.now(), updatedAt: Date.now() }; }
+        for (const [fk, ck] of Object.entries(pf)) if (d[fk] && !cl[ck]) cl[ck] = d[fk];
+        if (d.gender && !cl.gender) cl.gender = d.gender;
+        cl.updatedAt = Date.now(); S.clients.set(cl.id, cl); await putItem(cl);
+        const when = Date.parse(d.applyDate || d.date || '') || Date.now();
+        const c = { id: uid(), kind: 'case', clientId: cl.id, program: it.program, status: '진행중', receiptNo: d.receiptNo || '', createdAt: when, updatedAt: Date.now(), importedFrom: it.file };
+        S.cases.set(c.id, c); await putItem(c);
+        const r = await createRecord(c, it.form);
+        Object.assign(r.data, d);
+        const a = ages(r.data.birth); if (a && allFields(def).some(f => f.k === 'age') && !d.age) r.data.age = r.data._autoAge = String(a.man);
+        r.updatedAt = Date.now(); S.records.set(r.id, r); await putItem(r);
+      }
+      closeModal(); S.filter.status = 'all'; renderDash(); syncSoon && syncSoon();
+      toast(`${pick.length}명을 넣었습니다. 각 서식을 열어 내용을 확인해 주세요`);
+    };
+  });
 }
 
 /* ---------------- 새 상담 ---------------- */
@@ -2065,12 +2125,12 @@ async function pdfSegments(buf) {
       for (const it of L.items) {
         const gap = cur ? it.x - cur.xe : 0;
         if (cur && gap < it.fs * 1.1) { cur.t += (gap > it.fs * 0.2 ? ' ' : '') + it.s; cur.xe = it.x + it.w; }
-        else { cur = { t: it.s, x: it.x, xe: it.x + it.w, line: lineNo }; segs.push(cur); }
+        else { cur = { t: it.s, x: it.x, xe: it.x + it.w, line: lineNo, y: it.y, fs: it.fs, pg: pn }; segs.push(cur); }
       }
     }
   }
   if (!segs.length) throw new Error('글자를 찾지 못했습니다. 스캔본(사진) PDF는 읽을 수 없습니다');
-  return segs.map(s => ({ t: s.t, x: (s.x + s.xe) / 2, line: s.line }));
+  return segs.map(s => ({ t: s.t, x: (s.x + s.xe) / 2, line: s.line, y: s.y, fs: s.fs, pg: s.pg, x0: s.x, xe: s.xe }));
 }
 async function fileSegments(file) {
   const buf = new Uint8Array(await file.arrayBuffer());
@@ -2116,19 +2176,36 @@ function mapSegmentsToForm(segsIn, formKey) {
   const isLabelNorm = n => labelOf.has(n) || extra.includes(n);
   // PDF: 같은 줄에서 글자 간격 때문에 쪼개진 칸 이름 합치기 (예: "성", "명" → "성명")
   const segs = [];
+  // 세로로 쓴 큰 칸 이름의 한 글자가 붙은 경우 떼어냄 (예: "상 생년월일" → "생년월일")
+  segsIn = segsIn.map(x => { const m = x.line != null && /^[가-힣]\s+(\S.*)$/.exec(x.t); return m && isLabelNorm(normL(m[1])) ? { ...x, t: m[1] } : x; });
+  const candList = [...labelOf.keys()];
+  segsIn = segsIn.flatMap(x => {
+    if (x.line == null || x.x0 == null) return [x];
+    const xn = normL(x.t); if (candList.some(c => xn.startsWith(c))) return [x]; // 이미 칸 이름으로 시작하면 그대로
+    const m = /^(\S+(?:\s\S+)?)\s+(\S.{3,})$/.exec(x.t); if (!m) return [x];
+    for (const head of [m[1].split(' ')[0], m[1]]) {
+      const hn = normL(head); if (hn.length < 2 || head.split(' ').every(w => w.length < 2)) continue;
+      const partial = candList.some(c => (c.startsWith(hn) && c.length > hn.length + 1) || (hn.length >= 3 && c.length > hn.length + 1 && c.endsWith(hn)));
+      if (!(partial || (isLabelNorm(hn) && hn.length >= 3))) continue;
+      const rest = x.t.slice(x.t.indexOf(head) + head.length).trim(); if (!rest) continue;
+      const w = (x.xe - x.x0) * head.length / x.t.length; const hx = { ...x, t: head, xe: x.x0 + w, x: x.x0 + w / 2 };
+      const rx0 = x.x0 + w + (x.fs || 10) * 0.5; return [hx, { ...x, t: rest, x0: rx0, x: (rx0 + x.xe) / 2 }];
+    }
+    return [x];
+  });
   for (let i = 0; i < segsIn.length; i++) {
     let s = segsIn[i]; let merged = false;
     if (s.line != null) for (let j = Math.min(i + 3, segsIn.length - 1); j > i; j--) {
       if (segsIn.slice(i, j + 1).some(x => x.line !== s.line)) continue;
       const cat = segsIn.slice(i, j + 1).map(x => x.t).join('');
-      if (isLabelNorm(normL(cat))) { segs.push({ t: cat, x: s.x, line: s.line }); i = j; merged = true; break; }
+      if (isLabelNorm(normL(cat))) { segs.push({ ...s, t: cat, xe: segsIn[j].xe != null ? segsIn[j].xe : s.xe }); i = j; merged = true; break; }
     }
     if (!merged && s.line != null) { // 좁은 칸에서 두 줄로 나뉜 칸 이름 (예: "접수번" / "호")
       const n0 = normL(s.t);
       if (n0.length >= 2 && !isLabelNorm(n0) && [...labelOf.keys()].some(c => c.startsWith(n0))) {
         for (let j = i + 1; j < Math.min(segsIn.length, i + 8); j++) {
           const t = segsIn[j]; if (t.line !== s.line + 1 && t.line !== s.line + 2) continue;
-          if (Math.abs(t.x - s.x) < 40 && isLabelNorm(n0 + normL(t.t))) { segs.push({ t: s.t + t.t, x: s.x, line: s.line }); segsIn = segsIn.slice(0, j).concat(segsIn.slice(j + 1)); merged = true; break; }
+          if (Math.abs(t.x - s.x) < 40 && isLabelNorm(n0 + normL(t.t))) { segs.push({ ...s, t: s.t + t.t, y2: t.y, xe: Math.max(s.xe || 0, t.xe || 0) || s.xe }); segsIn = segsIn.slice(0, j).concat(segsIn.slice(j + 1)); merged = true; break; }
         }
       }
     }
@@ -2160,8 +2237,45 @@ function mapSegmentsToForm(segsIn, formKey) {
     if (r) { [best, inline] = r; }
     return [best, inline];
   };
+  const cellBottom = {};
+  const pdfCellText = i => {
+    const L = segs[i]; const yTopL = L.y, yBotL = L.y2 != null ? L.y2 : L.y; const cy = (yTopL + yBotL) / 2; const xe = L.xe;
+    const fs = L.fs || 10; const same = segs.map((x, k) => [x, k]).filter(([x, k]) => k !== i && x.pg === L.pg && x.y != null);
+    const leftAbove = same.filter(([x]) => x.x0 < xe - 2 && x.y > yTopL + 1).sort((a, b) => a[0].y - b[0].y)[0];
+    const leftBelow = same.filter(([x]) => x.x0 < xe - 2 && x.y < yBotL - 1 && !(normL(x.t) && labelPart(x))).sort((a, b) => b[0].y - a[0].y)[0];
+    let top = leftAbove ? (cellBottom[leftAbove[1]] != null ? cellBottom[leftAbove[1]] : leftAbove[0].y - (leftAbove[0].fs || fs) * 0.6) : Infinity;
+    let bot = top === Infinity ? (leftBelow ? leftBelow[0].y + (leftBelow[0].fs || fs) * 0.6 : -Infinity) : 2 * cy - top;
+    if (leftBelow && leftBelow[0].y + 2 > bot) bot = leftBelow[0].y + 2;
+    if (top === Infinity && bot > -Infinity) top = 2 * cy - bot;
+    // 아래로 바로 이어지는 줄(빈 줄 없이)은 같은 칸으로 봄
+    { const rightBelow = same.filter(([x, k]) => x.x0 >= xe - 2 && x.y <= bot && !isLabelAt(k) && (!leftBelow || x.y > leftBelow[0].y + 1)).map(([x]) => x).sort((a, b) => b.y - a.y);
+      const inside = same.filter(([x]) => x.x0 >= xe - 2 && x.y < top && x.y > bot).map(([x]) => x.y); let lastY = inside.length ? Math.min(...inside) : null;
+      for (const x of rightBelow) { if (lastY == null || lastY - x.y > fs * 1.9) break; if (x.y < lastY) { lastY = x.y; } } if (lastY != null && lastY < bot) bot = lastY - 1; }
+    cellBottom[i] = bot;
+    { // 칸 이름이 여러 줄 글의 세로 가운데에 있는 표 칸일 때만 이 방식을 씀
+      const rs = same.filter(([x, k]) => x.x0 >= xe - 2 && x.y < top && x.y > bot);
+      const up = rs.filter(([x]) => x.y > yTopL + 1), dn = rs.filter(([x]) => x.y < yBotL - 1);
+      if (!up.length || !dn.length || rs.some(([x]) => /[□■☐☑▣]|\(인\)/.test(x.t))) { delete cellBottom[i]; return null; }
+    }
+    let inCell = same.filter(([x, k]) => x.x0 >= xe - 2 && x.y < top && x.y > bot && !isLabelAt(k)).map(([x]) => x).sort((a, b) => b.y - a.y || a.x0 - b.x0);
+    const lineGroups = pg => { const gs = []; segs.forEach((x, k) => { if (x.pg !== pg || x.y == null) return; const g = gs.find(z => Math.abs(z.y - x.y) < 2); if (g) g.items.push([x, k]); else gs.push({ y: x.y, items: [[x, k]] }); }); return gs.sort((a, b) => b.y - a.y); };
+    // 칸이 앞 쪽에서 시작된 경우: 앞 쪽 맨 아래, 마지막 왼쪽 칸 이름 다음 줄부터
+    if (!leftAbove) {
+      const gs = lineGroups(L.pg - 1); let lastLeft = -1; gs.forEach((g, gi) => { if (g.items.some(([x]) => x.x0 < xe - 2)) lastLeft = gi; });
+      const prev = gs.slice(lastLeft + 1).filter(g => !g.items.some(([x, k]) => isLabelAt(k)) && !/^\s*\*/.test(g.items.map(([x]) => x.t).join(' ')));
+      if (gs.length && lastLeft >= 0) inCell = prev.flatMap(g => g.items.map(([x]) => x).sort((a, b) => a.x0 - b.x0)).map(x => ({ ...x, y: x.y + 10000 })).concat(inCell);
+    }
+    // 칸이 다음 쪽으로 이어지는 경우: 이 쪽에 칸 아래 내용이 없으면 다음 쪽 위에서부터 칸 이름이 나올 때까지
+    if (!same.some(([x]) => x.y < bot - 1)) {
+      for (const g of lineGroups(L.pg + 1)) { const t = g.items.map(([x]) => x.t).join(' '); if (g.items.some(([x, k]) => isLabelAt(k)) || /신청합니다|위와\s*같이/.test(t)) break; inCell.push(...g.items.map(([x]) => x).sort((a, b) => a.x0 - b.x0).map(x => ({ ...x, y: x.y - 10000 }))); }
+    }
+    const lines = []; for (const x of inCell) { const ln = lines.find(l => Math.abs(l.y - x.y) < 2); if (ln) ln.t.push(x.t); else lines.push({ y: x.y, t: [x.t] }); }
+    let txt = ''; for (const ln of lines) { const t = ln.t.join(' ').replace(/^[Ÿ§•·∙ㆍ]\s*/, '• '); txt += txt ? (/^(•|-|※|○|▶|□|■|\d+[.)])/.test(t) ? '\n' : (/[.다음함됨임요]$/.test(txt) ? '\n' : ' ')) + t : t; }
+    return txt.trim();
+  };
+  const labelPart = x => { const n = normL(x.t); return [...labelOf.keys()].some(c => c.includes(n)) && n.length >= 2; };
   const region = (i, inline, max = 4) => { const fwd = [inline]; const above = [];
-    for (let j = i + 1; j < segs.length && j <= i + max; j++) { if (isLabelAt(j)) break; fwd.push(segs[j].t); }
+    for (let j = i + 1; j < segs.length && (j <= i + max || (segs[i].line != null && segs[j].line === segs[i].line)); j++) { if (isLabelAt(j)) break; fwd.push(segs[j].t); }
     // 칸 이름 줄에 체크칸이 없을 때만 바로 위 줄(줄바꿈된 선택지)을 봄
     // 바로 위 줄(줄바꿈된 선택지)도 보되, 그 줄에서 다른 칸 이름 바로 오른쪽에 붙은 값은 제외
     const ownedByOther = j => { let left = -1, lx = -Infinity; for (let k = Math.max(0, j - 12); k < Math.min(segs.length, j + 12); k++) if (k !== j && segs[k].line === segs[j].line && segs[k].x < segs[j].x && segs[k].x > lx) { lx = segs[k].x; left = k; } return left >= 0 && left !== i && isLabelAt(left); };
@@ -2182,6 +2296,8 @@ function mapSegmentsToForm(segsIn, formKey) {
         if (re.test(txt) || reBr.test(txt)) hits.push(L);
         if (optHasIn(o)) { const m = new RegExp(pat + '\\s*[(（]\\s*([^)）]*?)\\s*[)）]').exec(txt); if (m && m[1] && m[1].replace(/[\s:：급]/g, '')) extras[L] = m[1].trim(); }
       }
+      if (!hits.length) { const re = new RegExp(MARK + '\\s*([^□■☐☑▣☒◼◾●◉✔✓√✅(（:]+)', 'g'); let m;
+        while ((m = re.exec(txt))) { const tk = normL(m[1]); if (tk.length < 2) continue; const o = f.opts.map(optLabel).find(L => { const n = normL(L); return n && (n.startsWith(tk) || tk.startsWith(n)); }); if (o && !hits.includes(o)) hits.push(o); } }
       if (!hits.length && !hasBox) { const tn = normL(txt); const exact = f.opts.map(optLabel).filter(L => normL(L) && tn === normL(L)); if (exact.length === 1) hits.push(exact[0]); }
       if (!hits.length) continue;
       if (f.t === 'radio') { out[f.k] = hits[0]; if (extras[hits[0]]) out[f.k + '__' + hits[0]] = extras[hits[0]]; }
@@ -2190,7 +2306,8 @@ function mapSegmentsToForm(segsIn, formKey) {
       continue;
     }
     let v;
-    if (f.t === 'ta') { const parts = [inline]; for (let j = i + 1; j < segs.length; j++) { if (isLabelAt(j)) break; parts.push(segs[j].t); } v = parts.filter(Boolean).join('\n').trim(); }
+    if (f.t === 'ta' && segs[i].y != null && segs[i].xe != null) { const cv = pdfCellText(i); if (cv) { out[f.k] = cv; found.push({ f, show: cv.length > 60 ? cv.slice(0, 60) + '…' : cv }); continue; } }
+    if (f.t === 'ta') { const parts = [inline]; for (let j = i + 1; j < segs.length; j++) { if (isLabelAt(j)) break; if (segs[j].line != null && labelPart(segs[j]) && normL(segs[j].t).length < 8) break; parts.push(segs[j].t); } v = parts.filter(Boolean).join('\n').trim(); }
     else { v = inline; if (!cleanVal(v)) {
       if (segs[i].line != null) { // PDF: 칸 이름 오른쪽(같은 줄이나 바로 아래 줄)의 첫 값
         let best = null, bj = -1; for (let j = Math.max(0, i - 4); j < Math.min(segs.length, i + 10); j++) { if (j === i) continue; const sj = segs[j];
@@ -2202,12 +2319,16 @@ function mapSegmentsToForm(segsIn, formKey) {
     if (relM && fields.some(x => x.k === f.k + 'Rel')) { out[f.k + 'Rel'] = relM[1]; found.push({ f: fields.find(x => x.k === f.k + 'Rel'), show: relM[1] }); }
     if (f.t === 'birth' || f.k === 'birth') labelIdx.birth = i;
     v = cleanVal(String(v || '').replace(/\(\s*관계\s*[:：][^)]*\)/, ''));
+    if (/^([가-힣]\s){1,4}[가-힣]$/.test(v)) v = v.replace(/\s/g, '');
     if (f.t === 'date' || f.t === 'birth') v = normDate(v);
     else if (f.t === 'num') v = v.replace(/[^\d.]/g, '');
-    else if (f.t === 'tel') v = (v.match(/\d[\d\-\s)(]{5,}\d/) || [''])[0].trim();
+    else if (f.t === 'tel') v = (v.replace(/[–—‒−]/g, '-').match(/\d[\d\-\s)(]{5,}\d/) || [''])[0].trim().replace(/\s*-\s*/g, '-');
     if (!v) continue;
     out[f.k] = v; found.push({ f, show: v.length > 60 ? v.slice(0, 60) + '…' : v });
   }
+  const adf = fields.find(x => x.k === 'applyDate');
+  if (adf && !out.applyDate) { const byLine = []; segs.forEach(x => { const l = byLine.find(z => z.line === x.line && x.line != null); if (l) l.t += ' ' + x.t; else byLine.push({ line: x.line, t: x.t }); });
+    for (let j = byLine.length - 1; j >= 0; j--) { const m = /^\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*$/.exec(byLine[j].t); if (m) { const v = normDate(`${m[1]}.${m[2]}.${m[3]}`); if (v) { out.applyDate = v; found.push({ f: adf, show: v }); } break; } } }
   // 성별이 생년월일 칸 안에 "(□남, ■여)"처럼 들어 있는 서식
   const gf = fields.find(x => x.k === 'gender');
   if (gf && !out.gender && labelIdx.birth != null) {
@@ -2228,7 +2349,10 @@ function importTable(segs, N, f, isLabelAt) {
     if (segs[h].line != null) { // PDF: 줄과 x 위치로 칸 나누기
       const xs = Array.from({ length: n }, (_, m) => segs[h + lead + m] ? segs[h + lead + m].x : 0);
       let line = null, row = null; let lines = 0;
+      const leftEdge = xs[0] - (n > 1 ? (xs[1] - xs[0]) / 2 : 30); const own = normL(f.l);
       for (let j = start; j < segs.length; j++) {
+        if (segs[j].pg != null && segs[h].pg != null && segs[j].pg !== segs[h].pg) break;
+        if (segs[j].x < leftEdge) { if (isLabelAt(j) && N[j] !== own) break; continue; } // 왼쪽 칸 이름(가족사항 · 본인포함 기재 등)은 건너뜀
         if (isLabelAt(j) || /[□■☐☑▣]/.test(segs[j].t)) break;
         if (segs[j].line !== line) { if (row && row.some(Boolean)) rows.push(row); line = segs[j].line; row = Array(n).fill(''); if (++lines > 12) break; }
         let best = 0; xs.forEach((x, m) => { if (Math.abs(x - segs[j].x) < Math.abs(xs[best] - segs[j].x)) best = m; });
@@ -2236,6 +2360,7 @@ function importTable(segs, N, f, isLabelAt) {
         row[best] = (row[best] ? row[best] + ' ' : '') + segs[j].t.trim();
       }
       if (row && row.some(Boolean)) rows.push(row);
+      for (let r = rows.length - 1; r >= 0; r--) { const filled = rows[r].filter(Boolean); if (filled.length === 1 && filled[0].length > 12 && /\s/.test(filled[0])) rows.splice(r, 1); }
     } else {
       const w = n + lead;
       for (let j = start; j + w <= segs.length + 0 && rows.length < 15; j += w) {
