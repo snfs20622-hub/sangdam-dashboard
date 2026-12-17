@@ -624,13 +624,14 @@ async function loadAll() {
 let idleTimer = null;
 function resetIdle() {
   clearTimeout(idleTimer);
-  if (!S.key) return;
+  if (!S.key || S.remembered) return;
   const min = Number(S.settings.autoLockMin) || 10;
   idleTimer = setTimeout(() => lock('자동 잠금되었습니다'), min * 60000);
 }
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, resetIdle, { passive: true }));
 async function lock(msg) {
   await flushSave();
+  if (S.remembered) { await forgetKey(); }
   S.key = null; S.clients.clear(); S.cases.clear(); S.records.clear();
   S.view = { name: 'dash' };
   $('#modal').innerHTML = ''; $('#print').innerHTML = '';
@@ -642,7 +643,24 @@ async function boot() {
     $('#app').innerHTML = `<div class="lock"><h1>이 환경에서는 열 수 없습니다</h1><p>보안 저장 기능(암호화)을 쓰려면 https 주소나 기기에 저장한 파일로 열어야 합니다. 최신 Chrome, Safari, Samsung Internet을 사용해 주세요.</p></div>`;
     return;
   }
+  // 이 기기에서 기억된 잠금 해제 키가 있으면 비밀번호 없이 바로 열기
+  try {
+    const auth = await metaGet('auth'); const rem = await metaGet('remember');
+    if (auth && rem && rem.key) {
+      await decObj(rem.key, auth.verifier);
+      S.key = rem.key; S.salt = auth.salt; S.iter = auth.iter; S.remembered = true;
+      await loadAll(); afterUnlock(false); return;
+    }
+  } catch { await forgetKey(); }
   renderLock();
+}
+// 비밀번호에서 만든 암호키를 '꺼낼 수 없는(non-extractable)' 형태로 이 기기에만 보관
+async function rememberKey(key) {
+  try { await metaPut({ k: 'remember', key }); S.remembered = true; } catch { S.remembered = false; }
+}
+async function forgetKey() {
+  S.remembered = false;
+  try { await tx('meta', 'readwrite', st => { st.delete('remember'); }); } catch {}
 }
 async function renderLock(msg) {
   const auth = await metaGet('auth');
@@ -653,6 +671,8 @@ async function renderLock(msg) {
     <input id="pw" type="password" autocomplete="${first ? 'new-password' : 'current-password'}" placeholder="비밀번호">
     ${first ? '<input id="pw2" type="password" autocomplete="new-password" placeholder="비밀번호 확인">' : ''}
     <div class="err" id="err">${esc(msg || '')}</div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 14px;font-size:15px"><input type="checkbox" id="remem" checked style="width:22px;height:22px;min-height:0;margin:0">
+      <span>이 기기에서 비밀번호 기억하기<br><span class="small">다음부터 비밀번호 없이 바로 열립니다. 태블릿 자체 화면 잠금(비밀번호·지문)을 꼭 켜 두세요.</span></span></label>
     <button class="btn pri" id="go">${first ? '설정하고 시작' : '열기'}</button>
     ${first ? '<p class="small" style="margin-top:14px">기존 백업 파일이 있다면 시작한 뒤 [백업] 메뉴에서 불러올 수 있습니다.</p>' : ''}
   </div>`;
@@ -668,6 +688,7 @@ async function renderLock(msg) {
       await metaPut({ k: 'auth', salt, iter, verifier });
       S.key = key; S.salt = salt; S.iter = iter;
       try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+      if ($('#remem').checked) await rememberKey(key);
       await putItem(S.settings);
       afterUnlock(true);
     } else {
@@ -676,6 +697,7 @@ async function renderLock(msg) {
         const key = await deriveKey(pw, auth.salt, auth.iter);
         await decObj(key, auth.verifier);
         S.key = key; S.salt = auth.salt; S.iter = auth.iter;
+        if ($('#remem').checked) await rememberKey(key);
         await loadAll();
         afterUnlock(false);
       } catch { err.textContent = '비밀번호가 맞지 않습니다.'; $('#pw').select(); }
@@ -689,7 +711,7 @@ function afterUnlock(first) {
   resetIdle();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
   render();
-  if (first) openSettings(true);
+  if (first) toast('[설정]에서 기관명과 상담자 이름을 넣어 두면 서식에 자동으로 들어갑니다');
 }
 
 /* ---------------- 공통 UI ---------------- */
@@ -770,7 +792,7 @@ function renderDash() {
   $('#app').innerHTML = `
     <div class="topbar"><h1>상담 대시보드</h1><span class="org">${esc(S.settings.orgName || '')}${S.settings.counselor ? ' · ' + esc(S.settings.counselor) : ''}</span>
       <span class="sp"></span>
-      <button class="btn" id="bBackup">백업</button><button class="btn" id="bSet">설정</button><button class="btn pri" id="bLock">잠금</button></div>
+      <button class="btn" id="bBackup">백업</button><button class="btn" id="bSet">설정</button><button class="btn pri" id="bLock" title="${S.remembered ? '잠그면 다음에 비밀번호를 다시 입력해야 합니다' : ''}">잠금</button></div>
     ${needBackup ? `<div class="warnbar">⚠ ${days === null ? '아직 백업한 적이 없습니다.' : `마지막 백업이 ${days}일 전입니다.`} 기록은 이 기기에만 있으니 정기적으로 백업 파일을 저장해 두세요. <button class="btn sm" id="bBackup2">지금 백업</button></div>` : ''}
     <div class="grid4">${cards}</div>
     <div class="sec-h"><h2>상담 목록</h2>
@@ -1371,7 +1393,9 @@ function openSettings(first) {
     <div class="fields">
       <label class="fld w2"><span class="lb">기관명 <small>(희망온돌 신청서 "○○장 귀하" 등에 사용)</small></span><input id="sOrg" value="${esc(S.settings.orgName)}" placeholder="예) ○○장애인복지관"></label>
       <label class="fld"><span class="lb">상담자(작성자) 이름</span><input id="sCoun" value="${esc(S.settings.counselor)}"></label>
-      <label class="fld"><span class="lb">자동 잠금 (분)</span><input id="sLock" inputmode="numeric" value="${esc(S.settings.autoLockMin)}"></label>
+      <label class="fld"><span class="lb">자동 잠금 (분) <small>· 비밀번호 기억 중에는 사용 안 함</small></span><input id="sLock" inputmode="numeric" value="${esc(S.settings.autoLockMin)}"></label>
+      <label class="fld w2" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="sRem" ${S.remembered ? 'checked' : ''} style="width:22px;height:22px;min-height:0">
+        <span>이 기기에서 비밀번호 기억하기 <small class="small">(끄면 열 때마다 비밀번호를 입력합니다)</small></span></label>
     </div>
     ${first ? '' : `<h2 style="margin-top:22px">비밀번호 변경</h2><div class="fields">
       <label class="fld"><span class="lb">새 비밀번호</span><input id="sPw1" type="password" autocomplete="new-password"></label>
@@ -1388,6 +1412,8 @@ function openSettings(first) {
         if (p1.value !== p2.value) return toast('두 비밀번호가 다릅니다');
         await changePassword(p1.value);
       }
+      const rem = $('#sRem', box).checked;
+      if (rem && !S.remembered) await rememberKey(S.key); else if (!rem && S.remembered) await forgetKey();
       await putItem(S.settings); resetIdle(); closeModal(); render(); toast('저장했습니다');
     };
   });
@@ -1401,6 +1427,7 @@ async function changePassword(pw) {
   await tx('items', 'readwrite', st => { st.clear(); enced.forEach(e => st.put(e)); });
   await metaPut({ k: 'auth', salt, iter, verifier });
   S.key = key; S.salt = salt; S.iter = iter;
+  if (S.remembered) await rememberKey(key);
   toast('비밀번호를 바꿨습니다');
 }
 
