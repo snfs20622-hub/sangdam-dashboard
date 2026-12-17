@@ -555,7 +555,7 @@ const optHasIn = o => o.endsWith('()');
 /* ---------------- 상태 ---------------- */
 const S = {
   key: null, salt: null, iter: 0,
-  clients: new Map(), cases: new Map(), records: new Map(),
+  clients: new Map(), cases: new Map(), records: new Map(), tombs: new Map(),
   settings: { id: 'settings', kind: 'settings', orgName: '', counselor: '', autoLockMin: 10, lastBackup: 0 },
   view: { name: 'dash' }, filter: { program: 'all', status: '진행중', q: '' },
 };
@@ -606,10 +606,11 @@ async function putItem(obj) {
   const e = await encObj(S.key, obj);
   await tx('items', 'readwrite', st => { st.put({ id: obj.id, ...e }); });
 }
-const delItem = id => tx('items', 'readwrite', st => { st.delete(id); });
+// 삭제는 '삭제 표시(tomb)'로 남겨 두어, 다른 기기와 합칠 때 지운 기록이 되살아나지 않게 합니다
+async function delItem(id) { const t = { id, kind: 'tomb', updatedAt: Date.now() }; S.tombs.set(id, t); await putItem(t); }
 
 async function loadAll() {
-  S.clients.clear(); S.cases.clear(); S.records.clear();
+  S.clients.clear(); S.cases.clear(); S.records.clear(); S.tombs.clear();
   const rows = await itemsAll();
   for (const r of rows) {
     let o; try { o = await decObj(S.key, r); } catch { continue; }
@@ -617,6 +618,7 @@ async function loadAll() {
     else if (o.kind === 'case') S.cases.set(o.id, o);
     else if (o.kind === 'record') S.records.set(o.id, o);
     else if (o.kind === 'settings') Object.assign(S.settings, o);
+    else if (o.kind === 'tomb') S.tombs.set(o.id, o);
   }
 }
 
@@ -632,7 +634,7 @@ function resetIdle() {
 async function lock(msg) {
   await flushSave();
   if (S.remembered) { await forgetKey(); }
-  S.key = null; S.clients.clear(); S.cases.clear(); S.records.clear();
+  S.key = null; S.clients.clear(); S.cases.clear(); S.records.clear(); S.tombs.clear();
   S.view = { name: 'dash' };
   $('#modal').innerHTML = ''; $('#print').innerHTML = '';
   renderLock(msg);
@@ -1421,7 +1423,7 @@ function openSettings(first) {
 async function changePassword(pw) {
   const salt = b64(crypto.getRandomValues(new Uint8Array(16))); const iter = 310000;
   const key = await deriveKey(pw, salt, iter);
-  const all = [...S.clients.values(), ...S.cases.values(), ...S.records.values(), S.settings];
+  const all = [...S.clients.values(), ...S.cases.values(), ...S.records.values(), ...S.tombs.values(), S.settings];
   const enced = []; for (const o of all) enced.push({ id: o.id, ...(await encObj(key, o)) });
   const verifier = await encObj(key, { ok: 'sangdam' });
   await tx('items', 'readwrite', st => { st.clear(); enced.forEach(e => st.put(e)); });
@@ -1433,7 +1435,8 @@ async function changePassword(pw) {
 
 /* ---------------- 백업 / 복원 ---------------- */
 function openBackup() {
-  modal(`<h2>백업 · 복원</h2>
+  modal(`<h2>백업 · 기기 간 옮기기</h2>
+    <p><b>PC ↔ 태블릿 맞추기:</b> 한쪽에서 [백업 파일 저장] → 파일을 다른 기기로 옮김 → 다른 기기에서 [백업 파일 불러오기]. 두 기기의 기록이 합쳐지고, 같은 기록은 더 최근에 고친 쪽이 남습니다. 지운 기록도 함께 반영됩니다.</p>
     <p>백업 파일은 <b>지금 비밀번호로 암호화</b>되어 저장됩니다. 파일만으로는 내용을 볼 수 없으며, 복원할 때 백업 당시 비밀번호가 필요합니다.</p>
     <p class="small">백업 파일은 기관이 허용한 안전한 장소(기관 PC, 암호 걸린 USB 등)에 보관하세요. 개인 메신저나 개인 클라우드에 올리지 마세요.</p>
     <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="bkDo">백업 파일 저장</button>
@@ -1456,23 +1459,26 @@ async function doBackup() {
 async function restoreBackup(file) {
   let j; try { j = JSON.parse(await file.text()); } catch { return toast('백업 파일을 읽을 수 없습니다'); }
   if (j.app !== 'sangdam-dashboard') return toast('이 앱의 백업 파일이 아닙니다');
-  modal(`<h2>백업 불러오기</h2><p>백업 파일을 만들 때의 비밀번호를 입력하세요. 같은 기록은 더 최근 것으로 합쳐집니다.</p>
+  modal(`<h2>백업 불러오기</h2><p>이 파일을 만든 기기의 비밀번호를 입력하세요. 같은 기록은 더 최근에 고친 쪽으로 합쳐집니다.</p>
     <div class="fld"><input id="rPw" type="password"></div><div class="err small" id="rErr" style="color:var(--rose)"></div>
     <div class="acts"><button class="btn" id="rX">취소</button><button class="btn pri" id="rOk">불러오기</button></div>`, box => {
     $('#rX', box).onclick = closeModal;
     $('#rOk', box).onclick = async () => {
       const err = $('#rErr', box); err.textContent = '확인 중...';
       let key; try { key = await deriveKey($('#rPw', box).value, j.salt, j.iter); await decObj(key, j.verifier); } catch { err.textContent = '비밀번호가 맞지 않습니다.'; return; }
-      let added = 0, updated = 0;
+      let added = 0, updated = 0, removed = 0;
       for (const it of j.items) {
         let o; try { o = await decObj(key, it); } catch { continue; }
         if (o.kind === 'settings') continue;
+        const maps = [S.clients, S.cases, S.records];
+        const exMap = maps.find(m => m.has(o.id)); const ex = exMap ? exMap.get(o.id) : S.tombs.get(o.id);
+        if (ex && (o.updatedAt || 0) <= (ex.updatedAt || 0)) continue;
+        if (o.kind === 'tomb') { if (exMap) { exMap.delete(o.id); removed++; } S.tombs.set(o.id, o); await putItem(o); continue; }
         const map = o.kind === 'client' ? S.clients : o.kind === 'case' ? S.cases : o.kind === 'record' ? S.records : null; if (!map) continue;
-        const ex = map.get(o.id);
-        if (!ex) { added++; } else if ((o.updatedAt || 0) > (ex.updatedAt || 0)) { updated++; } else continue;
-        map.set(o.id, o); await putItem(o);
+        if (ex && ex.kind !== 'tomb') updated++; else added++;
+        S.tombs.delete(o.id); map.set(o.id, o); await putItem(o);
       }
-      closeModal(); toast(`불러오기 완료: 새 기록 ${added}건, 갱신 ${updated}건`); render();
+      closeModal(); toast(`합치기 완료: 새 기록 ${added}건, 갱신 ${updated}건, 삭제 ${removed}건`); render();
     };
   });
 }
