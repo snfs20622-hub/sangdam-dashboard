@@ -1070,6 +1070,9 @@ function caseProfile(c) {
   }
   { const hr = all.filter(r => r.caseId === c.id && r.form === 'hope').pop(); const d = hr ? hr.data || {} : {};
     P.decision = d.decision || (c.program === 'hope' ? '결과 대기' : ''); P.decidedAmount = d.decision === '의결' && d.decidedAmount ? Number(String(d.decidedAmount).replace(/[^\d]/g, '')) || 0 : '';
+    const FA = [['fLiving', '생계비'], ['fHousing', '주거비'], ['fMedical', '의료비'], ['fEtc', '기타긴급비']];
+    P.fields = FA.filter(([k]) => Array.isArray(d[k]) ? d[k].length : d[k]).map(([, l]) => l);
+    P.fieldItems = FA.flatMap(([k, l]) => (Array.isArray(d[k]) ? d[k] : d[k] ? [d[k]] : []).map(x => `${l} · ${x}${d[k + '__' + x] ? `(${d[k + '__' + x]})` : ''}`));
     P.requested = c.program === 'hope' && d.amount ? Number(String(d.amount).replace(/[^\d]/g, '')) || 0 : ''; }
   P.disGroup = P.disability.replace(/\s*\((중증|경증)\)$/, '');
   P.region = residence(P.address); P.gu = P.region.split(' ')[0] || ''; P.dong = P.region.split(' ')[1] || '';
@@ -1086,6 +1089,8 @@ const STAT_DIMS = [
   { k: 'disGroup', l: '장애유형', hint: '서식에 칸이 없으면 상담 글에서 찾은 유형' }, { k: 'aid', l: '수급여부' }, { k: 'route', l: '발굴(면접)경로', hint: '초기상담 · 희망온돌 서식 기준' },
   { k: 'links', l: '연계 자원', multi: true, hint: '한 사람이 여러 곳에 연계될 수 있어 합계가 인원보다 클 수 있습니다' },
   { k: 'decision', l: '희망온돌 심사 결과', hint: '희망온돌 상담만 셉니다', only: 'hope' },
+  { k: 'fields', l: '희망온돌 신청 분야', multi: true, only: 'hope', hint: '한 사람이 여러 분야를 신청할 수 있어 합계가 인원보다 클 수 있습니다' },
+  { k: 'fieldItems', l: '희망온돌 신청 세부 항목', multi: true, only: 'hope' },
   { k: 'program', l: '사업별' }, { k: 'status', l: '진행 상태' },
 ];
 function statsRows(cases) {
@@ -1172,14 +1177,14 @@ function exportXlsx(cases, f) {
   if (!cases.length) return toast('내려받을 상담이 없습니다');
   if (!confirm(`상담 ${cases.length}건의 대상자 정보(이름 · 연락처 · 주소 포함)를 엑셀 파일로 저장합니다.\n\n이 파일은 암호화되지 않습니다. 업무용 기기에만 저장하고, 다 쓴 뒤에는 지워 주세요. 계속할까요?`)) return;
   const rows = statsRows([...cases].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)));
-  const head = ['접수번호', '성명', '성별', '내·외국인', '생년월일', '만 나이', '나이', '연락처', '주소', '거주지', '장애유형', '수급여부', '수급(상세)', '발굴(면접)경로', '연계 자원', '사업', '진행 상태', '희망온돌 신청금액', '심사 결과', '의결 금액', '상담 시작일', '최근 수정일', '작성한 서식'];
+  const head = ['접수번호', '성명', '성별', '내·외국인', '생년월일', '만 나이', '나이', '연락처', '주소', '거주지', '장애유형', '수급여부', '수급(상세)', '발굴(면접)경로', '연계 자원', '사업', '진행 상태', '희망온돌 신청 분야', '희망온돌 신청금액', '심사 결과', '의결 금액', '상담 시작일', '최근 수정일', '작성한 서식'];
   const d10 = t => t ? new Date(t).toLocaleDateString('sv-SE') : '';
-  const list = [head].concat(rows.map(({ c, P, program, status }) => [P.receiptNo, P.name, P.gender, P.nation, P.birth, P.man, P.kor, P.phone, P.address, P.region, P.disability, P.aid, P.aidRaw, P.routeRaw || P.route, P.links.join(', '), program, status, P.requested, c.program === 'hope' ? P.decision : '', P.decidedAmount, d10(c.createdAt), d10(c.updatedAt),
+  const list = [head].concat(rows.map(({ c, P, program, status }) => [P.receiptNo, P.name, P.gender, P.nation, P.birth, P.man, P.kor, P.phone, P.address, P.region, P.disability, P.aid, P.aidRaw, P.routeRaw || P.route, P.links.join(', '), program, status, (P.fieldItems || []).join(', '), P.requested, c.program === 'hope' ? P.decision : '', P.decidedAmount, d10(c.createdAt), d10(c.updatedAt),
     caseRecords(c).map(r => FORMS[r.form].short + (r.status === '완료' ? '' : '(작성중)')).join(', ')]));
   const st = [['항목', '구분', '건수', '비율(%)']];
   for (const d of STAT_DIMS) { const { items, none } = tally(rows, d); for (const [k, n] of items) st.push([d.l, k, n, Math.round(n / rows.length * 1000) / 10]); if (none) st.push([d.l, '미입력', none, Math.round(none / rows.length * 1000) / 10]); }
   const blob = buildXlsx([
-    { name: '대상자 목록', rows: list, widths: [11, 10, 6, 10, 12, 8, 6, 14, 36, 18, 16, 12, 18, 20, 26, 10, 9, 14, 10, 12, 12, 12, 34] },
+    { name: '대상자 목록', rows: list, widths: [11, 10, 6, 10, 12, 8, 6, 14, 36, 18, 16, 12, 18, 20, 26, 10, 9, 30, 14, 10, 12, 12, 12, 34] },
     { name: '항목별 통계', rows: st, widths: [16, 26, 8, 9] },
   ]);
   download(blob, `상담목록_${today()}.xlsx`);
@@ -2411,7 +2416,8 @@ function mapSegmentsToForm(segsIn, formKey) {
         const L = optLabel(o); const pat = rxChars(normL(L) ? L.replace(/\s+/g, '') : L);
         const re = new RegExp(MARK + '\\s*' + pat); const reBr = new RegExp('\\[\\s*[vVxX✓✔]\\s*\\]\\s*' + pat);
         if (re.test(txt) || reBr.test(txt)) hits.push(L);
-        if (optHasIn(o)) { const m = new RegExp(pat + '\\s*[(（]\\s*([^)）]*?)\\s*[)）]').exec(txt); if (m && m[1] && m[1].replace(/[\s:：급]/g, '')) extras[L] = m[1].trim(); }
+        if (optHasIn(o)) { const m = new RegExp(pat + '\\s*[(（]\\s*([^)）]*?)\\s*[)）]').exec(txt); if (m && m[1] && m[1].replace(/[\s:：급]/g, '')) extras[L] = m[1].trim();
+          else { const m2 = new RegExp(MARK + '\\s*' + pat + '\\s*[:：]\\s*([^□■☐☑▣]+)').exec(txt); if (m2 && m2[1].trim()) extras[L] = m2[1].trim(); } } // "■기타: 수술비" 형태
       }
       if (!hits.length) { const re = new RegExp(MARK + '\\s*([^□■☐☑▣☒◼◾●◉✔✓√✅(（:]+)', 'g'); let m;
         while ((m = re.exec(txt))) { const tk = normL(m[1]); if (tk.length < 2) continue; const o = f.opts.map(optLabel).find(L => { const n = normL(L); return n && (n.startsWith(tk) || tk.startsWith(n)); }); if (o && !hits.includes(o)) hits.push(o); } }
