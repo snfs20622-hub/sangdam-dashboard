@@ -928,7 +928,7 @@ function renderDash() {
   $$('[data-case]').forEach(r => r.onclick = () => go({ name: 'case', caseId: r.dataset.case }));
   const qi = $('#q'); qi.oninput = () => { S.filter.q = qi.value; const pos = qi.selectionStart; renderDash(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
   $('#bLock').onclick = () => lock();
-  $('#bSync') && ($('#bSync').onclick = () => syncNow(true));
+  $('#bSync') && ($('#bSync').onclick = () => (SY.status.includes('필요') && !SY.status.includes('다시')) ? openSettings('sync') : syncNow(true));
   $('#bSet').onclick = () => openSettings();
   $('#bBackup').onclick = openBackup;
   $('#bBackup2') && ($('#bBackup2').onclick = doBackup);
@@ -1565,29 +1565,61 @@ function saveDocx(r) {
 }
 
 /* ---------------- 설정 ---------------- */
-function openSettings(first) {
-  modal(`<h2>${first ? '기본 설정' : '설정'}</h2>
-    <div class="fields">
-      <label class="fld w2"><span class="lb">기관명 <small>(희망온돌 신청서 "○○장 귀하" 등에 사용)</small></span><input id="sOrg" value="${esc(S.settings.orgName)}" placeholder="예) ○○장애인복지관"></label>
+function openSettings(tab = 'basic') {
+  const on = SY.cfg && SY.cfg.on;
+  const loc = syncLoc(); const folderName = (SY.cfg && SY.cfg.folderName) || DEFAULT_FOLDER;
+  modal(`<h2>설정</h2>
+    <div class="chips-f" style="margin-bottom:14px">
+      <button class="fchip" data-tab="basic">기본</button><button class="fchip" data-tab="sec">보안</button><button class="fchip" data-tab="sync">저장 위치 · 동기화</button></div>
+    <div data-pane="basic"><div class="fields">
+      <label class="fld w2"><span class="lb">기관명 <small>(동의서·신청서의 "○○ 귀하" 등에 사용)</small></span><input id="sOrg" value="${esc(S.settings.orgName)}" placeholder="${esc(ORG_DEFAULT)}"></label>
       <label class="fld"><span class="lb">상담자(작성자) 이름</span><input id="sCoun" value="${esc(S.settings.counselor)}"></label>
-      <label class="fld"><span class="lb">자동 잠금 (분) <small>· 비밀번호 기억 중에는 사용 안 함</small></span><input id="sLock" inputmode="numeric" value="${esc(S.settings.autoLockMin)}"></label>
+    </div></div>
+    <div data-pane="sec"><div class="fields">
       <label class="fld w2" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="sRem" ${S.remembered ? 'checked' : ''} style="width:22px;height:22px;min-height:0">
         <span>이 기기에서 비밀번호 기억하기 <small class="small">(끄면 열 때마다 비밀번호를 입력합니다)</small></span></label>
-    </div>
-    ${first ? '' : `<h2 style="margin-top:22px">비밀번호 변경</h2><div class="fields">
+      <label class="fld"><span class="lb">자동 잠금 (분) <small>· 비밀번호 기억 중에는 사용 안 함</small></span><input id="sLock" inputmode="numeric" value="${esc(S.settings.autoLockMin)}"></label>
+      <div class="sub-h">비밀번호 변경</div>
       <label class="fld"><span class="lb">새 비밀번호</span><input id="sPw1" type="password" autocomplete="new-password"></label>
-      <label class="fld"><span class="lb">새 비밀번호 확인</span><input id="sPw2" type="password" autocomplete="new-password"></label></div>`}
-    <h2 style="margin-top:22px">PC · 태블릿 자동 동기화 (구글 드라이브)</h2>
-    <p class="small">기록은 잠금 비밀번호로 암호화된 채로 구글 드라이브의 숨김 앱 폴더에만 저장됩니다. 구글이나 다른 사람은 내용을 볼 수 없습니다.</p>
-    <label class="fld"><span class="lb">구글 클라이언트 ID</span><input id="sCid" value="${esc(clientId())}" placeholder="....apps.googleusercontent.com"></label>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${SY.cfg && SY.cfg.on
-      ? `<button class="btn" id="sSyncNow">지금 동기화</button><button class="btn danger" id="sSyncOff">이 기기 연결 해제</button><span class="small" style="align-self:center">${SY.cfg.lastSync ? '마지막 동기화 ' + fmtDT(SY.cfg.lastSync) : ''}</span>`
-      : `<button class="btn pri" id="sSyncOn">구글 드라이브 연결</button>`}</div>
-    <p class="small" style="margin-top:14px">기록은 이 기기의 브라우저 저장소에만 암호화되어 저장됩니다. 브라우저의 "방문 기록/사이트 데이터 삭제"를 하면 기록이 사라지니, [백업]으로 파일을 보관해 두세요.</p>
+      <label class="fld"><span class="lb">새 비밀번호 확인</span><input id="sPw2" type="password" autocomplete="new-password"></label>
+    </div></div>
+    <div data-pane="sync">
+      <div class="panel" style="padding:12px 14px;margin-bottom:12px">
+        <div><b>이 기기</b> <span class="small">· 항상 저장 (암호화)</span></div>
+        <div style="margin-top:6px"><b>구글 드라이브</b> <span class="small">· ${on ? `연결됨` : '연결 안 됨'}</span></div>
+        ${on ? `<div class="small">계정: ${esc(SY.cfg.email || '(확인 중)')}<br>위치: ${esc(locLabel())}<br>${SY.cfg.lastSync ? '마지막 동기화 ' + fmtDT(SY.cfg.lastSync) : ''}</div>` : ''}
+      </div>
+      <div class="fld w2"><span class="lb">드라이브 저장 위치</span><div class="chips">
+        <label class="chip"><input type="radio" name="sLoc" value="appdata" ${loc === 'appdata' ? 'checked' : ''}>숨김 앱 폴더 (추천)</label>
+        <label class="chip"><input type="radio" name="sLoc" value="folder" ${loc === 'folder' ? 'checked' : ''}>내 드라이브 폴더</label></div></div>
+      <label class="fld" style="margin-top:8px"><span class="lb">폴더 이름 <small>(내 드라이브 폴더를 고른 경우)</small></span><input id="sFolder" value="${esc(folderName)}"></label>
+      <p class="small">숨김 앱 폴더는 드라이브 화면에 보이지 않아 실수로 지우거나 공유할 일이 없습니다. 내 드라이브 폴더를 고르면 드라이브에서 파일(암호화된 상태)이 보입니다. 어느 쪽이든 내용은 잠금 비밀번호 없이는 읽을 수 없습니다.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        ${on ? `<button class="btn" id="sSyncNow">지금 동기화</button><button class="btn" id="sLocApply">저장 위치 적용</button><button class="btn" id="sAcct">구글 계정 변경</button><button class="btn danger" id="sSyncOff">이 기기 연결 해제</button>`
+             : `<button class="btn pri" id="sSyncOn">구글 드라이브 연결</button><button class="btn" id="sAcct">다른 구글 계정으로 연결</button>`}
+      </div>
+      <p class="small" style="margin-top:10px">계정이나 위치를 바꾸면 이 기기의 기록이 새 위치로 올라가고, 새 위치에 이미 다른 기기 기록이 있으면 합쳐집니다. 예전 위치의 파일은 지워지지 않습니다. <b>PC와 태블릿 모두</b> 같은 계정·위치로 바꿔 주세요.</p>
+      <details style="margin-top:8px"><summary class="small">고급: 구글 클라이언트 ID</summary>
+        <label class="fld" style="margin-top:6px"><input id="sCid" value="${esc(clientId())}" placeholder="....apps.googleusercontent.com"></label></details>
+    </div>
     <div class="acts"><button class="btn" id="sX">닫기</button><button class="btn pri" id="sOk">저장</button></div>`, box => {
+    const show = t => { $$('[data-pane]', box).forEach(x => x.style.display = x.dataset.pane === t ? '' : 'none'); $$('[data-tab]', box).forEach(x => x.classList.toggle('on', x.dataset.tab === t)); };
+    $$('[data-tab]', box).forEach(b => b.onclick = () => show(b.dataset.tab)); show(tab);
     $('#sX', box).onclick = () => { closeModal(); };
     const saveCid = async () => { const v = $('#sCid', box).value.trim(); SY.cfg = { ...(SY.cfg || {}), clientId: v }; await syncSaveCfg(); };
-    $('#sSyncOn', box) && ($('#sSyncOn', box).onclick = async () => { await saveCid(); if (!clientId()) return toast('클라이언트 ID를 넣어 주세요'); sessionStorage.setItem('sd_setup', '1'); if (tokenGet()) { closeModal(); sessionStorage.removeItem('sd_setup'); syncSetupAfterAuth().catch(() => toast('동기화 연결에 실패했습니다')); } else googleSignIn(false); });
+    const chosen = () => ({ loc: ($('input[name=sLoc]:checked', box) || {}).value || 'appdata', folderName: $('#sFolder', box).value.trim() || DEFAULT_FOLDER });
+    $('#sSyncOn', box) && ($('#sSyncOn', box).onclick = async () => { await saveCid(); if (!clientId()) return toast('클라이언트 ID를 넣어 주세요'); syncChangeTarget(chosen(), false); });
+    $('#sAcct', box).onclick = async () => {
+      await saveCid();
+      if (on && !confirm('다른 구글 계정으로 바꿉니다. 구글 로그인 화면에서 새 계정을 고르세요. 이 기기 기록은 새 계정 드라이브로 올라갑니다.')) return;
+      syncChangeTarget(chosen(), true);
+    };
+    $('#sLocApply', box) && ($('#sLocApply', box).onclick = async () => {
+      const c = chosen();
+      if (c.loc === syncLoc() && (c.loc === 'appdata' || c.folderName === folderName)) return toast('지금과 같은 위치입니다');
+      if (!confirm(`저장 위치를 "${c.loc === 'folder' ? '내 드라이브 › ' + c.folderName : '숨김 앱 폴더'}"(으)로 바꿉니다.`)) return;
+      syncChangeTarget(c, false);
+    });
     $('#sSyncNow', box) && ($('#sSyncNow', box).onclick = () => { closeModal(); syncNow(true); });
     $('#sSyncOff', box) && ($('#sSyncOff', box).onclick = async () => { if (!confirm('이 기기의 자동 동기화를 끕니다. 기록은 이 기기와 드라이브에 그대로 남습니다.')) return; await syncDisconnect(); closeModal(); render(); toast('연결을 해제했습니다'); });
     $('#sOk', box).onclick = async () => {
@@ -1596,8 +1628,8 @@ function openSettings(first) {
       S.settings.autoLockMin = Math.max(1, Math.min(120, parseInt($('#sLock', box).value, 10) || 10));
       const p1 = $('#sPw1', box), p2 = $('#sPw2', box);
       if (p1 && p1.value) {
-        if (p1.value.length < 6) return toast('비밀번호는 6자 이상');
-        if (p1.value !== p2.value) return toast('두 비밀번호가 다릅니다');
+        if (p1.value.length < 6) { show('sec'); return toast('비밀번호는 6자 이상'); }
+        if (p1.value !== p2.value) { show('sec'); return toast('두 비밀번호가 다릅니다'); }
         await changePassword(p1.value);
       }
       const rem = $('#sRem', box).checked;
@@ -1682,7 +1714,10 @@ async function restoreBackup(file) {
    ========================================================= */
 const GOOGLE_CLIENT_ID = '825123311910-e6coiar9m96ncsjqs3pcfdk40vbl53r3.apps.googleusercontent.com'; // 구글 클라우드에서 만든 OAuth 클라이언트 ID (설정 화면에서도 입력 가능)
 const SYNC_FILE = 'sangdam-sync.json';
-const SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file';
+const DEFAULT_FOLDER = '상담기록 동기화';
+const syncLoc = () => (SY.cfg && SY.cfg.loc) || 'appdata';
+const locLabel = () => syncLoc() === 'folder' ? `내 드라이브 › ${(SY.cfg && SY.cfg.folderName) || DEFAULT_FOLDER} 폴더` : '구글 드라이브 숨김 앱 폴더';
 const SY = { cfg: null, busy: false, status: '', timer: null, last: 0 };
 const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
 const clientId = () => (SY.cfg && SY.cfg.clientId) || GOOGLE_CLIENT_ID;
@@ -1697,14 +1732,15 @@ function captureOAuthReturn() {
   if (h.get('access_token')) sessionStorage.setItem('sd_tok', JSON.stringify({ tok: h.get('access_token'), exp: Date.now() + (+h.get('expires_in') || 3600) * 1000 }));
   else sessionStorage.setItem('sd_autherr', h.get('error') || 'error');
 }
-async function googleSignIn(silent) {
+async function googleSignIn(silent, opts = {}) {
   if (!clientId()) { toast('구글 클라이언트 ID를 먼저 설정에 넣어 주세요'); return; }
   await flushSave();
   const state = b64(crypto.getRandomValues(new Uint8Array(12))).replace(/[^a-zA-Z0-9]/g, '');
   sessionStorage.setItem('sd_state', state);
   const q = new URLSearchParams({ client_id: clientId(), redirect_uri: redirectUri(), response_type: 'token', scope: SYNC_SCOPE, state, include_granted_scopes: 'true' });
   if (silent) q.set('prompt', 'none');
-  if (SY.cfg && SY.cfg.email) q.set('login_hint', SY.cfg.email);
+  else if (opts.select) q.set('prompt', 'select_account consent');
+  if (!opts.select && SY.cfg && SY.cfg.email) q.set('login_hint', SY.cfg.email);
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + q;
 }
 async function gapi(method, url, body, ctype) {
@@ -1714,17 +1750,37 @@ async function gapi(method, url, body, ctype) {
   if (!r.ok) throw new Error('drive ' + r.status);
   return r;
 }
+const qEsc = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+// 저장 위치(부모 폴더) id: 숨김 앱 폴더 또는 내 드라이브의 지정 폴더(없으면 만듦)
+async function locParent() {
+  if (syncLoc() !== 'folder') return 'appDataFolder';
+  if (SY.cfg.folderId) return SY.cfg.folderId;
+  const name = SY.cfg.folderName || DEFAULT_FOLDER;
+  const q = encodeURIComponent(`name='${qEsc(name)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const r = await gapi('GET', `https://www.googleapis.com/drive/v3/files?spaces=drive&q=${q}&fields=files(id)`);
+  const j = await r.json();
+  let id = j.files && j.files[0] ? j.files[0].id : null;
+  if (!id) {
+    const c = await gapi('POST', 'https://www.googleapis.com/drive/v3/files?fields=id', JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }), 'application/json');
+    id = (await c.json()).id;
+  }
+  SY.cfg.folderId = id; await syncSaveCfg(); return id;
+}
 async function driveFind() {
-  const q = encodeURIComponent(`name='${SYNC_FILE}'`);
-  const r = await gapi('GET', `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`);
+  const parent = await locParent();
+  const q = encodeURIComponent(`name='${SYNC_FILE}' and '${parent}' in parents and trashed=false`);
+  const r = await gapi('GET', `https://www.googleapis.com/drive/v3/files?spaces=${parent === 'appDataFolder' ? 'appDataFolder' : 'drive'}&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`);
   const j = await r.json(); return j.files && j.files[0] ? j.files[0].id : null;
+}
+async function driveEmail() {
+  try { const r = await gapi('GET', 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)'); const j = await r.json(); return (j.user && j.user.emailAddress) || ''; } catch { return ''; }
 }
 async function driveRead(id) { const r = await gapi('GET', `https://www.googleapis.com/drive/v3/files/${id}?alt=media`); return r.json(); }
 async function driveWrite(id, obj) {
   const body = JSON.stringify(obj);
   if (id) { await gapi('PATCH', `https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, body, 'application/json'); return id; }
   const bnd = 'sd' + Date.now();
-  const mp = `--${bnd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: SYNC_FILE, parents: ['appDataFolder'] })}\r\n--${bnd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bnd}--`;
+  const mp = `--${bnd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: SYNC_FILE, parents: [await locParent()] })}\r\n--${bnd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bnd}--`;
   const r = await gapi('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', mp, 'multipart/related; boundary=' + bnd);
   return (await r.json()).id;
 }
@@ -1769,6 +1825,8 @@ async function syncNow(manual) {
 function syncSoon() { if (!SY.cfg || !SY.cfg.on) return; clearTimeout(SY.timer); SY.timer = setTimeout(() => syncNow(false), 15000); }
 // 이 기기에서 처음 연결할 때: 드라이브에 파일이 없으면 이 기기 비밀번호를 동기화 비밀번호로 사용
 async function syncSetupAfterAuth() {
+  SY.cfg = SY.cfg || {};
+  SY.cfg.email = await driveEmail(); await syncSaveCfg();
   const fileId = await driveFind();
   const auth = await metaGet('auth');
   if (!fileId) {
@@ -1777,7 +1835,12 @@ async function syncSetupAfterAuth() {
     return syncNow(true);
   }
   const remote = await driveRead(fileId);
-  SY.cfg = { ...(SY.cfg || {}), on: true, fileId };
+  if (remote.salt === auth.salt) { // 이 기기가 만든 파일이면 비밀번호를 다시 묻지 않음
+    SY.cfg = { ...SY.cfg, on: true, fileId, salt: auth.salt, iter: auth.iter, verifier: auth.verifier };
+    SY.key = S.key; await metaPut({ k: 'syncKey', key: S.key }); await syncSaveCfg();
+    return syncNow(true);
+  }
+  SY.cfg = { ...SY.cfg, on: true, fileId };
   await syncSaveCfg();
   return askSyncPassword(remote, fileId);
 }
@@ -1797,8 +1860,20 @@ function askSyncPassword(remote, fileId) {
     };
   });
 }
+// 계정이나 저장 위치를 바꾸면: 이 기기 기록을 새 위치로 연결(새 위치에 기록이 있으면 합침). 예전 위치의 파일은 그대로 둡니다.
+async function syncChangeTarget(part, selectAccount) {
+  await flushSave();
+  SY.cfg = { clientId: SY.cfg && SY.cfg.clientId, loc: syncLoc(), folderName: SY.cfg && SY.cfg.folderName, email: selectAccount ? '' : (SY.cfg && SY.cfg.email) || '', ...part, on: false, fileId: null, folderId: null, salt: null, verifier: null };
+  SY.key = null; try { await tx('meta', 'readwrite', st => { st.delete('syncKey'); }); } catch {}
+  await syncSaveCfg();
+  sessionStorage.setItem('sd_setup', '1');
+  if (selectAccount || !tokenGet()) { sessionStorage.removeItem('sd_tok'); return googleSignIn(false, { select: selectAccount }); }
+  sessionStorage.removeItem('sd_setup'); closeModal();
+  try { await syncSetupAfterAuth(); } catch { toast('동기화 연결에 실패했습니다'); }
+  render();
+}
 async function syncDisconnect() {
-  SY.cfg = { clientId: SY.cfg && SY.cfg.clientId, on: false }; SY.key = null;
+  SY.cfg = { clientId: SY.cfg && SY.cfg.clientId, loc: syncLoc(), folderName: SY.cfg && SY.cfg.folderName, on: false }; SY.key = null;
   await syncSaveCfg(); try { await tx('meta', 'readwrite', st => { st.delete('syncKey'); }); } catch {}
   sessionStorage.removeItem('sd_tok'); setSyncStatus('');
 }
