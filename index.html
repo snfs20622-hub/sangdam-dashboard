@@ -51,6 +51,14 @@ button{cursor:pointer}
 .fchip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .search{flex:1;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;background:#fff}
 .list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.row.prow{border-left:6px solid var(--c);background:color-mix(in srgb,var(--c) 5%,#fff)}
+.row.prow:hover{background:color-mix(in srgb,var(--c) 10%,#fff)}
+.fchip.pc{color:var(--c);border-color:color-mix(in srgb,var(--c) 45%,#fff);font-weight:600}
+.fchip.pc.on{background:var(--c);color:#fff;border-color:var(--c)}
+.formbar.pbar,.topbar.pbar{border-bottom:4px solid var(--c)!important}
+.formbar.pbar .ttl small{color:var(--c);font-weight:700}
+.panel.ptint{border-top:4px solid var(--c)}
+.panel.ptint>h2{color:var(--c)}
 .row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);cursor:pointer}
 .row:last-child{border-bottom:0}
 .row:active{background:#f0f3f8}
@@ -938,12 +946,12 @@ function renderDash() {
   const rows = list.map(c => {
     const P = prof.get(c.id);
     const tags = [P.receiptNo && '접수 ' + P.receiptNo, P.gender, P.nation && P.nation !== '내국인' ? P.nation : '', P.disability, P.aidRaw || P.aid, P.region, c.program === 'hope' && P.decision !== '결과 대기' ? P.decision + (P.decidedAmount ? ' ' + Number(P.decidedAmount).toLocaleString('ko-KR') + '원' : '') : ''].filter(Boolean);
-    return `<div class="row" data-case="${c.id}">${S.selMode ? `<input type="checkbox" class="pick" data-pick="${c.id}" ${S.sel.has(c.id) ? 'checked' : ''}>` : ''}
+    return `<div class="row prow" data-case="${c.id}" style="--c:${PROGRAMS[c.program].color}">${S.selMode ? `<input type="checkbox" class="pick" data-pick="${c.id}" ${S.sel.has(c.id) ? 'checked' : ''}>` : ''}
       <div class="who"><b>${esc(P.name || '(이름 없음)')}</b><small>${esc(P.birth || '')}${P.man !== '' ? ` (만 ${P.man}세)` : ''}</small>${tags.length ? `<div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>
       ${progBadge(c.program)} ${stepsHtml(c)}
       <div class="meta">${statusTag(c.status)}<br>${fmtDT(c.updatedAt)}</div></div>`;
   }).join('');
-  const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''}" data-f="${key}" data-v="${val}">${label}</button>`;
+  const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''} ${key === 'program' && PROGRAMS[val] ? 'pc' : ''}" ${key === 'program' && PROGRAMS[val] ? `style="--c:${PROGRAMS[val].color}"` : ''} data-f="${key}" data-v="${val}">${label}</button>`;
   $('#app').innerHTML = `
     <div class="topbar"><h1>상담 보드</h1><span class="org">${esc(S.settings.orgName || '')}${S.settings.counselor ? ' · ' + esc(S.settings.counselor) : ''}</span>
       <span class="sp"></span>
@@ -1128,7 +1136,7 @@ function renderStats() {
   const cases = allCases.filter(c => (f.program === 'all' || c.program === f.program) && (f.status === 'all' || c.status === f.status) && (f.year === 'all' || (c.createdAt && String(new Date(c.createdAt).getFullYear()) === f.year)));
   const rows = statsRows(cases);
   const people = new Set(cases.map(c => c.clientId)).size;
-  const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''}" data-sf="${key}" data-v="${val}">${label}</button>`;
+  const chip = (key, val, label) => `<button class="fchip ${f[key] === val ? 'on' : ''} ${key === 'program' && PROGRAMS[val] ? 'pc' : ''}" ${key === 'program' && PROGRAMS[val] ? `style="--c:${PROGRAMS[val].color}"` : ''} data-sf="${key}" data-v="${val}">${label}</button>`;
   const tallies = {};
   const cards = STAT_DIMS.filter(d => !(f.program !== 'all' && d.k === 'program') && !(d.only && f.program !== 'all' && f.program !== d.only) && !(d.only && !rows.some(r => r.c.program === d.only))).map(d => {
     const T = tally(d.only ? rows.filter(r => r.c.program === d.only && (d.k !== 'decItems' || r.P.decision === '의결')) : rows, d); tallies[d.k] = T; const { items, none } = T; const tot = rows.length || 1; const max = Math.max(1, ...items.map(x => x[1]));
@@ -1425,7 +1433,7 @@ function renderCase(caseId) {
         : `<button class="btn sm pri" data-start="${f}">작성 시작</button>`}</div></div>`;
   }).join('') + (c.program === 'cm' ? `<div class="stepcard future"><div class="n">확장 예정</div><h4>사례관리 차트</h4><div class="small">서비스계획 · 과정기록 · 점검/평가 · 종결 서식을 이 자리에 추가할 수 있도록 구조를 잡아 두었습니다.</div></div>` : '');
   $('#app').innerHTML = `
-    <div class="topbar"><button class="btn" id="bBack">‹ 대시보드</button><h1>${esc(cl.name || '')}</h1>${progBadge(c.program)}<span class="sp"></span>
+    <div class="topbar pbar" style="--c:${p.color}"><button class="btn" id="bBack">‹ 대시보드</button><h1>${esc(cl.name || '')}</h1>${progBadge(c.program)}<span class="sp"></span>
       <select class="btn" id="cStatus">${CASE_STATUS.map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <div class="panel"><h2>대상자 정보</h2>
       <div class="kv"><div><small>성명</small>${esc(cl.name || '')}</div><div><small>생년월일</small>${esc(cl.birth || '')} ${esc(ageOf(cl.birth))}</div>
@@ -1438,7 +1446,7 @@ function renderCase(caseId) {
       <div style="grid-column:1/-1"><small>연계 자원 <span class="small">(쉼표로 구분 · 통계에 쓰입니다)</span></small><input id="cLinks" value="${esc(c.links || '')}" placeholder="예) 주민센터, 보건소, 푸드뱅크" style="min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;width:100%">
         ${PF.links.filter(x => !String(c.links || '').includes(x)).length ? `<span class="small">서식에서 찾은 연계 기관: ${esc(PF.links.filter(x => !String(c.links || '').includes(x)).join(', '))}</span>` : ''}</div></div>
       <p class="small" style="margin:10px 0 0">서식에서 성명·생년월일·연락처·주소를 고치면 대상자 정보에도 반영됩니다.</p></div>
-    <div class="panel"><h2>${esc(p.name)} 진행</h2><div class="stepcards">${stepCards}</div></div>
+    <div class="panel ptint" style="--c:${p.color}"><h2>${esc(p.name)} 진행</h2><div class="stepcards">${stepCards}</div></div>
     <div class="panel"><h2>이 대상자의 다른 상담</h2>
       ${others.length ? `<div class="list">${others.map(o => `<div class="row" data-case="${o.id}">${progBadge(o.program)} ${stepsHtml(o)}<div class="meta">${statusTag(o.status)}<br>${fmtDT(o.updatedAt)}</div></div>`).join('')}</div>` : '<p class="small">없음</p>'}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${Object.entries(PROGRAMS).map(([k, pp]) => `<button class="btn sm" data-newfor="${k}">＋ ${esc(pp.short)}</button>`).join('')}</div></div>
@@ -1581,7 +1589,7 @@ function renderForm(recordId) {
   const d = r.data;
   const stepsP = PROGRAMS[c.program].steps; const nextStep = r.form === 'cm_intake' ? null : stepsP[stepsP.indexOf(r.form) + 1];
   $('#app').innerHTML = `
-    <div class="formbar"><button class="btn" id="fBack">‹ 목록</button>
+    <div class="formbar pbar" style="--c:${PROGRAMS[c.program].color}"><button class="btn" id="fBack">‹ 목록</button>
       <div class="ttl">${esc(def.short)}<small>${esc(cl.name || '')} · ${esc(PROGRAMS[c.program].name)}</small></div>
       <span class="sp" style="flex:1"></span><span class="savest" id="saveSt">저장됨</span>
       <button class="btn" id="fDone">${r.status === '완료' ? '✓ 완료됨' : '작성 완료'}</button>
@@ -3038,7 +3046,7 @@ async function receiveCases() {
   });
 }
 
-const BUILD = '20261218-120206';
+const BUILD = '20261218-171039';
 // 새 버전 확인: 웹주소에 새 버전이 올라오면 이 기기에 남아 있는 예전 화면 대신 새 화면으로 바꿉니다
 async function checkUpdate() {
   if (BUILD === 'dev' || !navigator.onLine) return;
