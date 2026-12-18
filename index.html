@@ -3038,6 +3038,22 @@ async function receiveCases() {
   });
 }
 
+const BUILD = '20261218-120100';
+// 새 버전 확인: 웹주소에 새 버전이 올라오면 이 기기에 남아 있는 예전 화면 대신 새 화면으로 바꿉니다
+async function checkUpdate() {
+  if (BUILD === 'dev' || !navigator.onLine) return;
+  try {
+    const t = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (!m || m[1] === BUILD) return;
+    if (!S.key || cur) { if (!$('#updBar')) { const d = document.createElement('div'); d.id = 'updBar'; d.className = 'warnbar'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:60'; d.innerHTML = '새 버전이 있습니다. <button class="btn sm pri">지금 바꾸기</button>'; d.querySelector('button').onclick = async () => { await flushSave(); location.replace(location.pathname + '?v=' + m[1]); }; document.body.appendChild(d); } return; }
+    await flushSave(); location.replace(location.pathname + '?v=' + m[1]);
+  } catch {}
+}
+setTimeout(checkUpdate, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+setInterval(checkUpdate, 10 * 60000);
+
 async function syncAfterUnlock() {
   await syncLoadCfg();
   if (await xferResume()) return;
