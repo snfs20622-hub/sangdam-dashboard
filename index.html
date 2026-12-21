@@ -1149,7 +1149,7 @@ function renderStats() {
     <div class="sec-h"><div class="chips-f">${chip('program', 'all', '전체 사업')}${Object.entries(PROGRAMS).map(([k, p]) => chip('program', k, p.short)).join('')}</div></div>
     <div class="sec-h"><div class="chips-f">${chip('year', 'all', '전체 기간')}${years.map(y => chip('year', String(y), y + '년')).join('')}</div>
       <div class="chips-f">${chip('status', 'all', '모든 상태')}${CASE_STATUS.map(s => chip('status', s, s)).join('')}</div></div>
-    ${f.program === 'hope' ? `<div class="sec-h"><span class="small" style="font-weight:700">심사 결과</span><div class="chips-f">${chip('dec', 'all', '모두')}${chip('dec', '의결', '의결건')}${chip('dec', '미의결', '미의결')}${chip('dec', '결과 없음', '결과 아직 없음')}</div></div>` : ''}
+    ${f.program === 'hope' ? `<div class="sec-h"><span class="small" style="font-weight:700">심사 결과</span><div class="chips-f">${chip('dec', 'all', '모두')}${chip('dec', '의결', '의결')}${chip('dec', '미의결', '미의결')}${chip('dec', '결과 없음', '결과 아직 없음')}</div></div>` : ''}
     <div class="stats-top"><div class="stile"><small>상담 건수</small><b>${cases.length}</b></div><div class="stile"><small>대상자 수</small><b>${people}</b></div>
       ${rows.some(r => r.c.program === 'hope') ? (() => { const H = rows.filter(r => r.c.program === 'hope'); const ok = H.filter(r => r.P.decision === '의결'); const won = n => n >= 10000 ? `${Math.round(n / 10000).toLocaleString('ko-KR')}만원` : `${n.toLocaleString('ko-KR')}원`;
         return `<div class="stile"><small>희망온돌 의결 / 신청</small><b>${ok.length} / ${H.length}</b></div><div class="stile"><small>기금 지원(의결) 금액 합계</small><b>${won(ok.reduce((s2, r) => s2 + (r.P.decidedAmount || 0), 0))}</b><small>신청 ${won(H.reduce((s2, r) => s2 + (r.P.requested || 0), 0))}</small></div>`; })() : ''}
@@ -3048,7 +3048,7 @@ async function receiveCases() {
   });
 }
 
-const BUILD = '20261221-114843';
+const BUILD = '20261221-114901';
 // 새 버전 확인: 웹주소에 새 버전이 올라오면 이 기기에 남아 있는 예전 화면 대신 새 화면으로 바꿉니다
 async function checkUpdate() {
   if (BUILD === 'dev' || !navigator.onLine) return;
