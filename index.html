@@ -2001,7 +2001,8 @@ function openExport(r) {
     <div class="exgrid">
       <button class="btn" data-ex="pdf"><b>PDF</b><small>보관 · 메일 · 기관 시스템 올리기</small></button>
       <button class="btn" data-ex="png"><b>이미지 (PNG)</b><small>사진 앱 저장 · 메신저 첨부</small></button>
-      <button class="btn" data-ex="docx"><b>한글 · Word 파일</b><small>한글에서 열어 고치기 (.docx)</small></button>
+      <button class="btn" data-ex="hwpx"><b>한글 파일 (.hwpx)</b><small>한컴 한글 문서로 바로 저장</small></button>
+      <button class="btn" data-ex="docx"><b>Word 파일 (.docx)</b><small>Word · 한글 모두에서 열림</small></button>
       <button class="btn" data-ex="print"><b>출력</b><small>프린터로 바로 인쇄</small></button>
     </div>
     <div class="small" id="exSt" style="min-height:20px;margin-top:8px"></div>
@@ -2010,6 +2011,7 @@ function openExport(r) {
     $$('[data-ex]', box).forEach(b => b.onclick = async () => {
       const k = b.dataset.ex; const st = $('#exSt', box);
       if (k === 'docx') { closeModal(); return saveDocx(r); }
+      if (k === 'hwpx') { st.textContent = '만드는 중…'; try { await saveHwpx(r); closeModal(); } catch { st.textContent = '한글 파일을 만들지 못했습니다. Word 파일로 저장해 주세요.'; } return; }
       if (k === 'print') { closeModal(); return printRecord(r); }
       $$('[data-ex]', box).forEach(x => x.disabled = true); st.textContent = '만드는 중…';
       try { await exportImage(r, k); closeModal(); }
@@ -2097,6 +2099,108 @@ async function exportImage(r, kind) {
     const files = []; for (let i = 0; i < pages.length; i++) files.push(new File([await canvasBlob(pages[i], 'image/png')], pages.length > 1 ? `${base}_${i + 1}쪽.png` : `${base}.png`, { type: 'image/png' }));
     if (await saveFiles(files)) toast(`이미지 ${files.length}장을 만들었습니다`);
   }
+}
+
+
+/* ---------------- 한글 파일(.hwpx) 만들기 ----------------
+   한컴 한글 문서 형식(OWPML). 문서 머리(글꼴 · 글자 모양 · 테두리)는 vendor/hwpx 의 틀을 쓰고,
+   본문(문단 · 표 · 서명 그림)만 여기서 만듭니다. 모두 이 기기 안에서 만들어집니다. */
+const HX = { files: null };
+async function hwpxFiles() {
+  if (HX.files) return HX.files;
+  const names = ['header.xml', 'section_head.xml', 'content.hpf', 'version.xml', 'settings.xml', 'container.xml', 'container.rdf', 'manifest.xml', 'PrvImage.png'];
+  const out = {};
+  for (const n of names) { const r = await fetch('vendor/hwpx/' + n); if (!r.ok) throw new Error('hwpx-template'); out[n] = new Uint8Array(await r.arrayBuffer()); }
+  return (HX.files = out);
+}
+const xesc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const imgSize = src => new Promise(res => { const i = new Image(); i.onload = () => res([i.naturalWidth || 1, i.naturalHeight || 1]); i.onerror = () => res([4, 3]); i.src = src; });
+async function buildHwpx(blocks) {
+  const T = await hwpxFiles(); const dec8 = new TextDecoder();
+  const TW = 42520; // 본문 폭(HWPUNIT): A4 59528 - 좌우 여백 8504*2
+  // 틀의 글자 모양 · 문단 모양 · 테두리 번호
+  const CP = { n: 7, b: 8, sm: 9, smb: 12, title: 10, p: 0, pb: 11 }, PP = { l: 20, c: 21, r: 22 }, BF = { line: 3, h: 4, t: 5 };
+  let nid = 1000; const id = () => String(++nid);
+  const bins = []; // {name, data, w, h}
+  const tx = t => { const lines = String(t ?? '').split('\n'); return lines.length === 1 && !lines[0] ? '<hp:t/>' : `<hp:t>${lines.map(xesc).join('<hp:lineBreak/>')}</hp:t>`; };
+  const para = (inner, pp = PP.l, cp = CP.p, extra = '') => `<hp:p id="${id()}" paraPrIDRef="${pp}" styleIDRef="0" pageBreak="${extra === 'break' ? 1 : 0}" columnBreak="0" merged="0"><hp:run charPrIDRef="${cp}">${inner}</hp:run></hp:p>`;
+  const pic = async (src, wMax, ratio) => {
+    const m = /^data:image\/(png|jpe?g);base64,(.*)$/.exec(src || ''); if (!m) return '';
+    const ext = m[1] === 'png' ? 'png' : 'jpg';
+    const bin = Uint8Array.from(atob(m[2]), ch => ch.charCodeAt(0));
+    const [nw, nh] = await imgSize(src);
+    const w = Math.round(wMax); const h = Math.round(ratio ? w * ratio : w * nh / nw);
+    const name = `BIN${String(bins.length + 1).padStart(4, '0')}`; bins.push({ name, ext, data: bin });
+    const pid = id();
+    return `<hp:pic id="${pid}" zOrder="${bins.length}" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${pid}" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="${w}" height="${h}"/><hp:curSz width="${w}" height="${h}"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${w >> 1}" centerY="${h >> 1}" rotateimage="1"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${w}" y="0"/><hc:pt2 x="${w}" y="${h}"/><hc:pt3 x="0" y="${h}"/></hp:imgRect><hp:imgClip left="0" right="${w}" top="0" bottom="${h}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="${w}" dimheight="${h}"/><hc:img binaryItemIDRef="${name}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/><hp:sz width="${w}" widthRelTo="ABSOLUTE" height="${h}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment/></hp:pic>`;
+  };
+  const table = async b => {
+    const widths = b.cols.map(w => Math.round(TW * w / 100)); widths[widths.length - 1] += TW - widths.reduce((a, c) => a + c, 0);
+    const nCol = widths.length; const occ = []; let rowsXml = '';
+    for (let ri = 0; ri < b.rows.length; ri++) {
+      occ[ri] = occ[ri] || []; let ci = 0; let cells = '';
+      for (const c of b.rows[ri]) {
+        while (occ[ri][ci]) ci++;
+        if (ci >= nCol) break;
+        const cs = Math.min(c.cs || 1, nCol - ci), rs = c.rs || 1;
+        for (let r2 = ri; r2 < ri + rs; r2++) { occ[r2] = occ[r2] || []; for (let c2 = ci; c2 < ci + cs; c2++) occ[r2][c2] = 1; }
+        const w = widths.slice(ci, ci + cs).reduce((a, x) => a + x, 0);
+        const head = c.cls === 'h' || c.cls === 't';
+        const bf = c.cls === 'h' ? BF.h : c.cls === 't' ? BF.t : BF.line;
+        const pp = head || c.cls === 'c' || c.img ? PP.c : PP.l;
+        const cp = b.small ? (head ? CP.smb : CP.sm) : (head ? CP.b : CP.n);
+        const inner = c.img ? await pic(c.img, w - 1020 - 200, c.ratio) : tx(c.t);
+        cells += `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${para(inner || '<hp:t/>', pp, cp)}</hp:subList><hp:cellAddr colAddr="${ci}" rowAddr="${ri}"/><hp:cellSpan colSpan="${cs}" rowSpan="${rs}"/><hp:cellSz width="${w}" height="282"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>`;
+        ci += cs;
+      }
+      rowsXml += `<hp:tr>${cells}</hp:tr>`;
+    }
+    const tid = id();
+    return `<hp:p id="${id()}" paraPrIDRef="${PP.l}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${CP.n}"><hp:tbl id="${tid}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${b.rows.length}" colCnt="${nCol}" cellSpacing="0" borderFillIDRef="${BF.line}" noAdjust="0"><hp:sz width="${TW}" widthRelTo="ABSOLUTE" height="${282 * b.rows.length}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="510" right="510" top="141" bottom="141"/>${rowsXml}</hp:tbl></hp:run></hp:p>`;
+  };
+  let body = ''; let brk = false;
+  for (const b of blocks) {
+    if (b.type === 'pagebreak') { brk = true; continue; }
+    let x = '';
+    if (b.type === 'title') x = para(tx(b.text), PP.c, CP.title);
+    else if (b.type === 'p') x = para(tx(b.text), b.cls === 'r' ? PP.r : b.cls === 'c' ? PP.c : PP.l, b.b ? CP.pb : CP.p);
+    else if (b.type === 'gap') x = para('<hp:t/>', PP.l, CP.sm);
+    else if (b.type === 'sign') x = para(`${tx(`${b.label} : ${b.name || ''}  `)}${b.img ? await pic(b.img, 8504, 0.4) : '<hp:t>              </hp:t>'}<hp:t>  (서명)</hp:t>`, PP.r, CP.p);
+    else if (b.rows) x = await table(b);
+    if (!x) continue;
+    if (brk) { x = x.replace('pageBreak="0"', 'pageBreak="1"'); brk = false; }
+    body += x;
+  }
+  const sec = dec8.decode(T['section_head.xml']) + body + '</hs:sec>';
+  let header = dec8.decode(T['header.xml']);
+  let hpf = dec8.decode(T['content.hpf']);
+  if (bins.length) {
+    header = header.replace('</hh:refList>', `<hh:binDataList itemCnt="${bins.length}">${bins.map((bn, i) => `<hh:binItem id="${i}" Type="Embedding" BinData="${bn.name}.${bn.ext}" Format="${bn.ext}"/>`).join('')}</hh:binDataList></hh:refList>`);
+    hpf = hpf.replace('</opf:manifest>', bins.map(bn => `<opf:item id="${bn.name}" href="BinData/${bn.name}.${bn.ext}" media-type="image/${bn.ext === 'png' ? 'png' : 'jpeg'}" isEmbeded="1"/>`).join('') + '</opf:manifest>');
+  }
+  const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  hpf = hpf.replace(/(<opf:meta name="(?:CreatedDate|ModifiedDate)" content="text">)(<\/opf:meta>)/g, `$1${now}$2`);
+  const plain = blocks.map(b => b.text || b.label || '').filter(Boolean).join('\n').slice(0, 1000);
+  const files = [
+    { name: 'mimetype', data: enc.encode('application/hwp+zip') },
+    { name: 'version.xml', data: T['version.xml'] },
+    { name: 'Contents/header.xml', data: enc.encode(header) },
+    { name: 'Contents/section0.xml', data: enc.encode(sec) },
+    { name: 'Preview/PrvText.txt', data: enc.encode(plain) },
+    { name: 'settings.xml', data: T['settings.xml'] },
+    { name: 'Preview/PrvImage.png', data: T['PrvImage.png'] },
+    { name: 'META-INF/container.rdf', data: T['container.rdf'] },
+    { name: 'Contents/content.hpf', data: enc.encode(hpf) },
+    { name: 'META-INF/container.xml', data: T['container.xml'] },
+    { name: 'META-INF/manifest.xml', data: T['manifest.xml'] },
+    ...bins.map(bn => ({ name: `BinData/${bn.name}.${bn.ext}`, data: bn.data })),
+  ];
+  return new Blob([zip(files)], { type: 'application/hwp+zip' });
+}
+async function saveHwpx(r) {
+  const blob = await buildHwpx(buildDoc(r));
+  const f = new File([blob], exportName(r, 'hwpx'), { type: 'application/hwp+zip' });
+  if (await saveFiles([f])) toast('한글 파일(.hwpx)을 만들었습니다');
 }
 
 function saveDocx(r) {
@@ -3182,7 +3286,7 @@ async function receiveCases() {
   });
 }
 
-const BUILD = '20261230-113412';
+const BUILD = '20261230-115400';
 // 새 버전 확인: 웹주소에 새 버전이 올라오면 이 기기에 남아 있는 예전 화면 대신 새 화면으로 바꿉니다
 async function checkUpdate() {
   if (BUILD === 'dev' || !navigator.onLine) return;
