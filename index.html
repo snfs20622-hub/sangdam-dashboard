@@ -215,6 +215,9 @@ table.in .cellin{min-height:40px;padding:6px 8px;border-radius:7px}
 .doc td.sm{font-size:8pt}
 .doc td img{max-width:100%;display:block;margin:0 auto}
 .doc .gap{height:6px}
+.exgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.exgrid .btn{flex-direction:column;align-items:flex-start;gap:2px;padding:14px;min-height:72px;text-align:left}
+.exgrid .btn b{font-size:16px}.exgrid .btn small{color:var(--muted);font-size:13px;font-weight:400}
 .doc p{margin:6px 0;font-size:10pt}
 .doc p.r{text-align:right}
 .doc p.c{text-align:center}
@@ -261,8 +264,8 @@ const ymd = () => today().replace(/-/g, '');
 const PROGRAMS = {
   initial:    { name: '복지관 초기상담',   short: '초기상담', color: '#2563eb', desc: '초기면접 → 권리와 의무 → 개인정보 동의', steps: ['initial', 'rights', 'privacy'] },
   cm:         { name: '사례관리 초기상담', short: '사례관리', color: '#059669', desc: '초기면접 → (필요시) 욕구조사 · 사정', steps: ['cm_intake', 'cm_needs', 'cm_assess'] },
-  homehelper: { name: '홈헬퍼 지원사업',   short: '홈헬퍼',   color: '#d97706', desc: '장애인가정 홈헬퍼 신청자 상담', steps: ['homehelper'] },
   hope:       { name: '희망온돌 지원',     short: '희망온돌', color: '#e11d48', desc: '신청서 → 개인정보 동의서', steps: ['hope', 'hope_consent'] },
+  homehelper: { name: '홈헬퍼 지원사업',   short: '홈헬퍼',   color: '#d97706', desc: '장애인가정 홈헬퍼 신청자 상담', steps: ['homehelper'] },
 };
 const CASE_STATUS = ['진행중', '완료', '종결'];
 
@@ -1444,7 +1447,7 @@ function renderCase(caseId) {
     return `<div class="stepcard"><div class="n">${p.steps.length > 1 ? `${i + 1}단계${stepNames[f] ? ' · ' + stepNames[f] : ''}` : '서식'}</div>
       <h4>${esc(FORMS[f].short)}</h4>
       <div>${r ? `${r.status === '완료' ? statusTag('완료') : '<span class="status st-진행중">작성중</span>'} <span class="small">${fmtDT(r.updatedAt)}</span>` : '<span class="small">아직 작성하지 않음</span>'}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${r ? `<button class="btn sm pri" data-open="${r.id}">열기</button><button class="btn sm" data-print="${r.id}">출력</button><button class="btn sm" data-docx="${r.id}">파일 저장</button>`
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${r ? `<button class="btn sm pri" data-open="${r.id}">열기</button><button class="btn sm" data-print="${r.id}">출력</button><button class="btn sm" data-docx="${r.id}">내보내기</button>`
         : `<button class="btn sm pri" data-start="${f}">작성 시작</button>`}</div></div>`;
   }).join('') + (c.program === 'cm' ? `<div class="stepcard future"><div class="n">확장 예정</div><h4>사례관리 차트</h4><div class="small">서비스계획 · 과정기록 · 점검/평가 · 종결 서식을 이 자리에 추가할 수 있도록 구조를 잡아 두었습니다.</div></div>` : '');
   $('#app').innerHTML = `
@@ -1473,7 +1476,7 @@ function renderCase(caseId) {
   $('#cLinks').onchange = async e => { c.links = e.target.value.trim(); c.updatedAt = Date.now(); await putItem(c); toast('연계 자원을 저장했습니다'); };
   $$('[data-open]').forEach(b => b.onclick = () => go({ name: 'form', recordId: b.dataset.open }));
   $$('[data-print]').forEach(b => b.onclick = () => printRecord(S.records.get(b.dataset.print)));
-  $$('[data-docx]').forEach(b => b.onclick = () => saveDocx(S.records.get(b.dataset.docx)));
+  $$('[data-docx]').forEach(b => b.onclick = () => openExport(S.records.get(b.dataset.docx)));
   $$('[data-start]').forEach(b => b.onclick = async () => { const r = await createRecord(c, b.dataset.start); go({ name: 'form', recordId: r.id }); });
   $$('[data-case]').forEach(r => r.onclick = () => go({ name: 'case', caseId: r.dataset.case }));
   $$('[data-newfor]').forEach(b => b.onclick = () => newConsult(b.dataset.newfor, c.clientId));
@@ -1609,7 +1612,7 @@ function renderForm(recordId) {
       <span class="sp" style="flex:1"></span><span class="savest" id="saveSt">저장됨</span>
       <button class="btn" id="fDone">${r.status === '완료' ? '✓ 완료됨' : '작성 완료'}</button>
       ${def.consent ? '' : '<label class="btn" title="한글(.hwp, .hwpx) 또는 PDF 파일의 내용을 서식 칸에 채웁니다">파일 불러오기<input type="file" id="fImport" accept=".hwp,.hwpx,.pdf,application/pdf" hidden></label>'}
-      <button class="btn" id="fPrint">출력</button><button class="btn pri" id="fDocx">파일 저장</button>
+      <button class="btn" id="fPrint">출력</button><button class="btn pri" id="fDocx">내보내기</button>
       ${nextStep ? `<button class="btn pri" id="fNext" style="background:${PROGRAMS[c.program].color};border-color:${PROGRAMS[c.program].color}">다음: ${esc(FORMS[nextStep].short)} ›</button>` : ''}</div>
     <div class="formwrap" id="fw">
       <div class="form-title">${esc(def.title(d))}</div>${def.subtitle ? `<div style="text-align:center" class="small">${esc(def.subtitle)}</div>` : ''}
@@ -1634,7 +1637,7 @@ function renderForm(recordId) {
     allFields(def).filter(f => f.agree).forEach(f => { d[f.k] = '동의함'; $$(`input[data-k="${f.k}"]`, fw).forEach(i => i.checked = i.value === '동의함'); });
     scheduleSave(); toast('모든 항목을 "동의함"으로 표시했습니다');
   });
-  $('#fDocx').onclick = async () => { await flushSave(); saveDocx(r); };
+  $('#fDocx').onclick = async () => { await flushSave(); openExport(r); };
   $('#fDel').onclick = async () => {
     if (!confirm(`이 서식(${def.short}) 기록을 삭제합니다. 되돌릴 수 없습니다. 삭제할까요?`)) return;
     savePending = false; S.records.delete(r.id); await delItem(r.id); cur = null; toast('삭제했습니다'); go({ name: 'case', caseId: r.caseId });
@@ -1988,6 +1991,114 @@ function download(blob, name) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 const safeName = s => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_');
+
+/* ---------------- 내보내기: 한글·Word(.docx) · PDF · 이미지(PNG) ----------------
+   PDF와 이미지는 출력 화면을 A4 크기로 그려 이 기기 안에서 만듭니다(밖으로 보내지 않음). */
+function exportName(r, ext) { const cl = S.clients.get(r.clientId) || {}; return `${safeName(cl.name || '대상자')}_${safeName(FORMS[r.form].short)}_${ymd()}.${ext}`; }
+function openExport(r) {
+  if (!r) return;
+  modal(`<h2>내보내기</h2><p class="small">${esc(FORMS[r.form].name || FORMS[r.form].short)}</p>
+    <div class="exgrid">
+      <button class="btn" data-ex="pdf"><b>PDF</b><small>보관 · 메일 · 기관 시스템 올리기</small></button>
+      <button class="btn" data-ex="png"><b>이미지 (PNG)</b><small>사진 앱 저장 · 메신저 첨부</small></button>
+      <button class="btn" data-ex="docx"><b>한글 · Word 파일</b><small>한글에서 열어 고치기 (.docx)</small></button>
+      <button class="btn" data-ex="print"><b>출력</b><small>프린터로 바로 인쇄</small></button>
+    </div>
+    <div class="small" id="exSt" style="min-height:20px;margin-top:8px"></div>
+    <div class="acts"><button class="btn" id="exX">닫기</button></div>`, box => {
+    $('#exX', box).onclick = closeModal;
+    $$('[data-ex]', box).forEach(b => b.onclick = async () => {
+      const k = b.dataset.ex; const st = $('#exSt', box);
+      if (k === 'docx') { closeModal(); return saveDocx(r); }
+      if (k === 'print') { closeModal(); return printRecord(r); }
+      $$('[data-ex]', box).forEach(x => x.disabled = true); st.textContent = '만드는 중…';
+      try { await exportImage(r, k); closeModal(); }
+      catch (e) { st.textContent = '만들지 못했습니다. [출력]에서 "PDF로 저장"을 써 주세요.'; $$('[data-ex]', box).forEach(x => x.disabled = false); }
+    });
+  });
+}
+function loadH2C() {
+  if (window.html2canvas) return Promise.resolve();
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/html2canvas/html2canvas.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+}
+// 서식을 A4 쪽들로 그리기 → 쪽마다 canvas
+async function renderPages(r) {
+  await loadH2C();
+  const W = 794, H = 1123, M = 42, CH = H - M * 2; // A4(96dpi) · 여백
+  const host = document.createElement('div');
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${W - M * 2}px;background:#fff;color:#000`;
+  host.innerHTML = docHtml(buildDoc(r)); document.body.appendChild(host);
+  const doc = host.firstElementChild; doc.style.display = 'block';
+  await Promise.all($$('img', host).map(i => i.complete ? 0 : new Promise(res => { i.onload = i.onerror = res; })));
+  try {
+    const top0 = doc.getBoundingClientRect().top; const total = Math.ceil(doc.scrollHeight);
+    // 자를 수 있는 자리: 표의 줄 끝, 문단 끝, 쪽 나눔
+    const cuts = new Set([total]); const forced = new Set();
+    for (const el of doc.querySelectorAll(':scope > *, tr')) {
+      const b = el.getBoundingClientRect(); const y = Math.round(b.bottom - top0);
+      if (el.style && el.style.pageBreakBefore === 'always') forced.add(Math.round(b.top - top0)); else cuts.add(y);
+    }
+    forced.forEach(y => cuts.add(y));
+    const pts = [...cuts].filter(y => y > 0).sort((a, b) => a - b);
+    const pages = []; let start = 0;
+    while (start < total - 2) {
+      const f = [...forced].filter(y => y > start + 2 && y <= start + CH).sort((a, b) => a - b)[0];
+      let end = f || pts.filter(y => y > start + 2 && y <= start + CH).pop() || Math.min(start + CH, total);
+      pages.push([start, end]); start = end;
+    }
+    const scale = 2;
+    const full = await window.html2canvas(doc, { scale, backgroundColor: '#fff', logging: false, useCORS: false });
+    return pages.map(([a, b]) => {
+      const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(full, 0, a * scale, full.width, (b - a) * scale, M * scale, M * scale, full.width, (b - a) * scale);
+      return c;
+    });
+  } finally { host.remove(); }
+}
+const canvasBlob = (c, type, q) => new Promise(res => c.toBlob(res, type, q));
+// JPEG 쪽 이미지들로 PDF 만들기
+async function pagesToPdf(canvases) {
+  const enc8 = s2 => new TextEncoder().encode(s2);
+  const parts = []; const offs = []; let len = 0;
+  const push = u => { parts.push(u); len += u.length; };
+  const obj = (n, body) => { offs[n] = len; push(enc8(`${n} 0 obj\n`)); for (const b of [].concat(body)) push(typeof b === 'string' ? enc8(b) : b); push(enc8('\nendobj\n')); };
+  push(enc8('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'));
+  const n = canvases.length; const pw = 595.28, ph = 841.89;
+  const kids = canvases.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${n} /Kids [${kids}] >>`);
+  for (let i = 0; i < n; i++) {
+    const c = canvases[i]; const jpg = new Uint8Array(await (await canvasBlob(c, 'image/jpeg', 0.92)).arrayBuffer());
+    const p0 = 3 + i * 3; const cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    obj(p0, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${p0 + 2} 0 R >> >> /Contents ${p0 + 1} 0 R >>`);
+    obj(p0 + 1, [`<< /Length ${cs.length} >>\nstream\n`, cs, '\nendstream']);
+    obj(p0 + 2, [`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream']);
+  }
+  const total = 3 + n * 3; const xref = len;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`; for (let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  push(enc8(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`));
+  return new Blob(parts, { type: 'application/pdf' });
+}
+// 아이패드: 공유 시트(파일에 저장 · 사진에 저장 · 메일), 그 밖: 내려받기
+async function saveFiles(files) {
+  try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return true; } }
+  catch (e) { if (e && e.name === 'AbortError') return false; }
+  for (const f of files) { download(f, f.name); await new Promise(res => setTimeout(res, 400)); }
+  return true;
+}
+async function exportImage(r, kind) {
+  const pages = await renderPages(r);
+  if (kind === 'pdf') {
+    const f = new File([await pagesToPdf(pages)], exportName(r, 'pdf'), { type: 'application/pdf' });
+    if (await saveFiles([f])) toast('PDF를 만들었습니다');
+  } else {
+    const base = exportName(r, 'png').replace(/\.png$/, '');
+    const files = []; for (let i = 0; i < pages.length; i++) files.push(new File([await canvasBlob(pages[i], 'image/png')], pages.length > 1 ? `${base}_${i + 1}쪽.png` : `${base}.png`, { type: 'image/png' }));
+    if (await saveFiles(files)) toast(`이미지 ${files.length}장을 만들었습니다`);
+  }
+}
+
 function saveDocx(r) {
   if (!r) return;
   const cl = S.clients.get(r.clientId) || {};
@@ -3071,7 +3182,7 @@ async function receiveCases() {
   });
 }
 
-const BUILD = '20261230-113042';
+const BUILD = '20261230-113412';
 // 새 버전 확인: 웹주소에 새 버전이 올라오면 이 기기에 남아 있는 예전 화면 대신 새 화면으로 바꿉니다
 async function checkUpdate() {
   if (BUILD === 'dev' || !navigator.onLine) return;
